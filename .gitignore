@@ -1,0 +1,13 @@
+node_modules/
+/.omx/
+/Ultrasound vids/
+.DS_Store
+tests/out/
+anatomy-build/source/
+anatomy-build/parts/
+anatomy-build/out/
+anatomy-build/skin.json
+anatomy-build/*.npz
+anatomy-build/vol_*.json
+anatomy-build/fast_*.json
+__pycache__/
