@@ -54,13 +54,13 @@ Passes run in this order: `hit` (first bone or gas on each scan line), `shade` (
 - **Teaching text or a threshold:** edit `content.js`. A step is `{t, ok, tip}`, where `ok(sim)` returns true when the learner has done it. Questions are `Q(question, options, rightIndex, why)`.
 - **A new patient:** add to `PATIENTS`, `HEARTS`, `LUNGS` or `TRAUMA`, and to `CASES` if it can be a mystery patient.
 - **A new scene:** add to `SCENES` and `TISSUE` (scenes.js), `GLSL.scene` (shaders.js), `SC` (patient.js) and `MAP.view`, `MAP.draw` and labels (maps.js). Then add a lesson to `MODULES`.
-- **Anatomy:** edit the script in `anatomy-build/`, then run `./build.sh needle`, `heart`, `lung`, `fast` or `skin`. It overwrites the matching file in `app/`.
+- **Anatomy:** edit the script in `anatomy-build/`, then run `bash build.sh needle`, `heart`, `lung`, `fast` or `skin`. It overwrites the matching file in `app/`.
 
 ### Rebuilding the anatomy
 
     cd anatomy-build
     pip install -r requirements.txt
-    ./build.sh               # everything, about 3 minutes on 4 cores
+    bash build.sh               # everything, about 3 minutes on 4 cores
 
 The first run downloads the source meshes from GitHub at a fixed commit. A rebuild on 2026-12-25 gave the same content as the files in `app/`. File bytes can differ because gzip stores a time. Main files: `mk.py`, `grow.py` and `pack.py` needle sites; `h1.py`, `h2.py` and `hb.py` heart; `lb.py` lung; `fb.py` and `fpack.py` FAST; `vox.py` shared code. `lb.py` and `fb.py` reuse a block of code from `hb.py` by reading its text, so keep `def want` and the `idx=json.load` line there.
 
