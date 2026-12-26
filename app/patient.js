@@ -18,7 +18,7 @@ const SC={
  ruq:{f:fr([-C(84*RAD),S(84*RAD),0],[0,0,1],[S(84*RAD),C(84*RAD),0],-2,115),size:30,floor:-22,view:[-1,-1,42],body:1,side:1,cam:[-90,112],see:[[-90,112],[-90,88],[-62,104],[-118,104]]},
  luq:{f:fr([-C(-98*RAD),S(-98*RAD),0],[0,0,1],[S(-98*RAD),C(-98*RAD),0],2.2,117),size:30,floor:-22,view:[1,-1,42],body:1,side:1,cam:[90,112],see:[[90,112],[90,88],[62,104],[118,104]]},
  pelvis:{f:fr([-1,0,0],[0,0,1],[0,1,0],0,92),size:30,floor:-22,view:[0,2,38],body:1}};
-let gl,cv,prog,U={},raw=null,cache={},bodyVao=null,dead=false,cur=null,sig='',az=0,azT=0,el=52,elT=52,VP,eye,tex;
+let gl,cv,prog,U={},raw=null,cache={},bodyVao=null,dead=false,cur=null,sig='',az=0,azT=0,el=52,elT=52,VP,eye,tex,camPreset='front';
 
 const VS=`#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t;
@@ -47,7 +47,8 @@ void main(){ vec3 n=normalize(N),v=normalize(eye-w),l=normalize(L),l2=normalize(
    float pores=vn(w*(small>.5?40.:24.)); c*=.95+.09*pores; wrap=.4; sp=.11+.1*m2; sh=18.; rimK=.18; rimCol=vec3(1.,.78,.66);
    float ge=f+.38*vn(w*1.6)-.11*vn(w*4.2),gs=small>.5?.48:.85,gel=smoothstep(gs,gs*.52,ge),lip=smoothstep(gs*1.08,gs*.72,ge)*smoothstep(gs*.28,gs*.72,ge); n=normalize(n+vec3(normalize(w.xy-foot.xy+1e-4),0.)*lip*.42); n=normalize(mix(n,bump(normalize(N),1.8,.045),gel*.82)); sp=mix(sp,.42,gel); sh=mix(sh,96.,gel); c=mix(c,c*vec3(.82,.92,1.)+vec3(.0,.018,.028),gel);
    float planeLine=smoothstep(small>.5?.08:.12,0.,abs(fl.y))*smoothstep(foot.z+.55,foot.z-.05,abs(fl.x))*smoothstep(0.,.18,f);
-   emit+=vec3(.12,.72,.92)*planeLine*.28;
+   float mkHalf=smoothstep(-.05,.18,(markerSide>.5?fl.x:-fl.x));
+   emit+=mix(vec3(.12,.72,.92),vec3(1.,.50,.18),mkHalf)*planeLine*mix(.28,.48,mkHalf);
    ao=mix(.45,1.,smoothstep(-.05,.7,f)); if(isBody<.5){ float wd=-rbox(w.xy,win.xy,win.zw,.8); ao*=mix(.5,1.,smoothstep(-.1,.8,wd)); if(wd<-.6) discard; } }
  else if(mat==1){ float d=rbox(w.xy,win.xy,win.zw,.8); if(d<0.) discard; float weave=vn(w*32.)*.45+vn(vec3(w.x*64.,w.y*8.,w.z*9.))*.3+vn(vec3(w.x*8.,w.y*64.,w.z*9.))*.25; n=bump(n,.75,.085); n=bump(n,2.6,.035); c=vec3(.075,.25,.39)*(.86+.26*weave); float rimBand=1.-smoothstep(.0,.06,abs(d-.38)); c=mix(c,vec3(.24,.56,.72),.55*rimBand); c*=mix(1.22,1.,smoothstep(0.,.14,d)); sp=.06+.08*rimBand; sh=14.; wrap=.32; ao=.74+.26*smoothstep(-.4,.5,fb(w*.75)); rimK=.15; }
  else if(mat==2){ float g=smoothstep(.0,.012,abs(uv.y-.36)); float g2=smoothstep(.0,.01,abs(uv.y-.72)); c*=mix(.52,1.,g)*mix(.86,1.,g2); if(uv.y<.36) c*=vec3(.70,.77,.83); float side=pow(1.-max(dot(n,v),0.),3.); c*=1.-.18*side; sp=.72; sh=95.; wrap=.22; rimK=.32; n=normalize(n+.01*(vec3(vn(w*60.),vn(w*60.+9.),vn(w*60.+17.))-.5)); }
@@ -142,7 +143,7 @@ function turn(s,x,y,key){ const n=normal(s,x,y,s.small?.5:1.1),z=SCENES[key].ski
 const M4=(x,y,z,o)=>new Float32Array([...x,0,...y,0,...z,0,...o,1]),ID=M4([1,0,0],[0,1,0],[0,0,1],[0,0,0]);
 let last=0,fill=0,art=false,key0='',hold=false,anc=null,ancKey='';
 /* aim between the lesson's usual centre and the probe's own middle */
-function aim(s,T){ const g=cur&&cur.next; if(g&&(ancKey!==g.key||!anc)){ anc=g.mid; ancKey=g.key; } else if(g&&!hold&&!still) anc=anc.map((q,i)=>q+(g.mid[i]-q)*.12); return anc&&ancKey===g?.key?T.map((q,i)=>mix(q,anc[i],s.body||cur.nd?.85:.62)):T; }
+function aim(s,T){ const g=cur&&cur.next,cm=MAP.calm?.matches; if(g&&(ancKey!==g.key||!anc)){ anc=g.mid; ancKey=g.key; } else if(g&&!hold&&!still) anc=cm?g.mid.slice():anc.map((q,i)=>q+(g.mid[i]-q)*.12); return anc&&ancKey===g?.key?T.map((q,i)=>mix(q,anc[i],s.body||cur.nd?.85:.62)):T; }
 const zoom=s=>s.body?.64:s.small?1.3:1.22;
 let still=false; const LB={};
 function camera(s,asp){ const[tx,ty,ex]=s.view,a=az*RAD,e=el*RAD,T=aim(s,[tx,ty,s.body?0:.6]),f=[-S(a)*C(e),C(a)*C(e),-S(e)],r=[C(a),S(a),0],u=cross(r,f),fov=.42,d=ex*zoom(s)*(cur?.nd?1.12:1)/2/Math.tan(fov/2)/Math.max(1,1/asp*.92); eye=add(T,f,-d); const F=1/Math.tan(fov/2),n=d*.3,z=d*4; const V=[[...r,-V3.dot(r,eye)],[...u,-V3.dot(u,eye)],[-f[0],-f[1],-f[2],V3.dot(f,eye)]]; const R=[V[0].map(q=>q*F/asp),V[1].map(q=>q*F),V[2].map((q,i)=>q*(z+n)/(n-z)+(i===3?2*z*n/(n-z):0)),V[2].map(q=>-q)]; VP=new Float32Array(16); for(let i=0;i<4;i++)for(let j=0;j<4;j++) VP[j*4+i]=R[i][j]; cur={...cur,r,u,f,F,asp}; }
@@ -184,7 +185,7 @@ function render(sim,xray,needle){ const key=sim.key,s=build(key),W=cv.width,H=cv
   free(mv); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
   gl.colorMask(false,false,false,false); skin(); gl.colorMask(true,true,true,true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); skin(s.body?.34:.28); gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); }
  else skin();
- if(s.drape) draw(s.drape,1); if(s.sheet) draw(s.sheet,11); if(s.bed) draw(s.bed,11,key==='ruq'?[1.75,1.75,1.75]:[1,1,1]);
+ if(s.drape) draw(s.drape,1); if(s.sheet) draw(s.sheet,11,[.36,.52,.62]); if(s.bed) draw(s.bed,11,key==='ruq'?[.40,.52,.60]:[.22,.32,.40]);
  draw(pb.shell,2,[.84,.87,.90],1,PM); draw(pb.face,3,[.11,.14,.17],1,PM); draw(pb.mark,14,[1,.40,.12],1,PM); draw(pb.strain,3,[.18,.23,.27],1,PM); draw(pb.cable,3,[.28,.33,.37],1,PM);
  if(N){ const{d,k,e,hub}=N,A=x=>add(hub,d,-x*k),blood=sim.tipIn||null; once(tube([e,hub],.052*k,8),4); once(tube([A(-.05),A(.15),A(.75),A(.9)],[.1*k,.2*k,.26*k,.3*k],14),3,[.95,.42,.12]);
   if(!sim.wire){ const F=cur.fill||0,y=1.05+4.15*F,B=cur.art?[.74,.04,.035]:[.31,.02,.05]; if(F>.01) once(tube([A(1.05),A(y)],.46*k,18),6,B); if(F<.99) once(tube([A(y),A(5.2)],.44*k,18),3,[.62,.72,.76]); if(F>.01){ once(tube([A(.02),A(1.05)],.09*k,8),6,B); } once(tube([A(5.2),A(8.2)],.12*k,10),2,[.8,.83,.85]); once(tube([A(8.2),A(8.4)],.6*k,20),2,[.85,.88,.9]); once(disc(A(8.4),V3.mul(d,-1),.6*k),2,[.85,.88,.9]);
@@ -221,28 +222,47 @@ function extras(s,key){ if(s.ext) return s.ext; s.ext=[]; const addT=(pts,r,col,
 let HD=null;
 /* what the grips remember between frames, so that they glide and never hop: side of the turning grip, its angle, how far up the tail and needle grips sit */
 let GR={};
-function grips(c,sim,d,proj){ const g=frameOf(sim),w=c.canvas.width,h=c.canvas.height,M=16*d,ok=q=>q[0]>M&&q[0]<w-M&&q[1]>M&&q[1]<h-M,P=t=>proj(add(g.foot,g.up,t)); if(GR.key!==g.key) GR={key:g.key}; const fit=(a,b,f)=>{ if(ok(f(a))) return a; let lo=b,hi=a; for(let i=0;i<8;i++){ const m=(lo+hi)/2; ok(f(m))?lo=m:hi=m; } return lo; },ease=(k,v,r=.3)=>GR[k]=GR[k]==null?v:hold?GR[k]:Math.abs(v-GR[k])<.01?v:GR[k]+(v-GR[k])*r; const st=ease('st',fit(g.top*.93,g.top*.4,P));
+function grips(c,sim,d,proj){ const g=frameOf(sim),w=c.canvas.width,h=c.canvas.height,M=16*d,cm=!!MAP.calm?.matches,ok=q=>q[0]>M&&q[0]<w-M&&q[1]>M&&q[1]<h-M,P=t=>proj(add(g.foot,g.up,t)); if(GR.key!==g.key) GR={key:g.key}; const fit=(a,b,f)=>{ if(ok(f(a))) return a; let lo=b,hi=a; for(let i=0;i<8;i++){ const m=(lo+hi)/2; ok(f(m))?lo=m:hi=m; } return lo; },ease=(k,v,r=.3)=>GR[k]=GR[k]==null||cm?v:hold?GR[k]:Math.abs(v-GR[k])<.01?v:GR[k]+(v-GR[k])*r; const st=ease('st',fit(g.top*.93,g.top*.4,P));
  const T=P(st),F=P(0),L=Math.hypot(T[0]-F[0],T[1]-F[1])||1,dx=(T[0]-F[0])/L,dy=(T[1]-F[1])/L,m=SCENES[g.key].marker==='right'?1:-1,k=g.s.small?.72:1;
  // the turning ring runs round the probe near its middle, the press grip sits on the side away from the marker
  const R0=(g.pb.hw+(g.s.small?.6:1.0)),e=nor(cross(g.up,g.l)),tz=2.4*k,ring=[]; for(let i=0;i<=40;i++){ const a=i/40*2*Math.PI; ring.push(proj(add(add(add(g.foot,g.up,tz),g.l,C(a)*R0),e,S(a)*R0))); }
  const off=q=>(q[0]-F[0])*dy-(q[1]-F[1])*dx,mv=off(proj(add(P0(g,tz),g.l,-m)))-off(proj(P0(g,tz))),u=Math.abs(proj(add(g.foot,cur.r))[0]-F[0]); if(!GR.side||!hold&&mv*GR.side<-.35*u) GR.side=mv<0?-1:1;
- const best=Math.atan2(GR.side*(off(ring[10])-off(ring[30])),GR.side*(off(ring[0])-off(ring[20]))),wr1=a=>Math.atan2(S(a),C(a)); if(GR.was&&GR.was!==GR.side) GR.turn=wr1(GR.ang-best); GR.was=GR.side; GR.turn=Math.abs(GR.turn||0)<.01?0:GR.turn*.78; const ra=GR.ang=best+GR.turn,tq=proj(add(add(add(g.foot,g.up,tz),g.l,C(ra)*R0),e,S(ra)*R0)).map((v,i)=>clamp(v,M,(i?h:w)-M));
- GR.lr=GR.lr==null?-GR.side:GR.lr+(-GR.side-GR.lr)*.25; const pm=proj(add(g.foot,g.up,5.6*k)),pl=(g.pb.hw*.62+1.05*k)*u*GR.lr,pw=[pm[0]+dy*pl,pm[1]-dx*pl];
+ const best=Math.atan2(GR.side*(off(ring[10])-off(ring[30])),GR.side*(off(ring[0])-off(ring[20]))),wr1=a=>Math.atan2(S(a),C(a)); if(GR.was&&GR.was!==GR.side) GR.turn=cm?0:wr1(GR.ang-best); GR.was=GR.side; GR.turn=cm||Math.abs(GR.turn||0)<.01?0:GR.turn*.78; const ra=GR.ang=best+GR.turn,tq=proj(add(add(add(g.foot,g.up,tz),g.l,C(ra)*R0),e,S(ra)*R0)).map((v,i)=>clamp(v,M,(i?h:w)-M));
+ GR.lr=GR.lr==null||cm?-GR.side:GR.lr+(-GR.side-GR.lr)*.25; const pm=proj(add(g.foot,g.up,5.6*k)),pl=(g.pb.hw*.62+1.05*k)*u*GR.lr,pw=[pm[0]+dy*pl,pm[1]-dx*pl];
  HD={T,F,st,dx,dy,L,tq,ring,pw,d,w:Math.abs(proj(add(P0(g,3*k),cur.r,g.pb.hw))[0]-proj(P0(g,3*k))[0])};
- const on=MAP.on,hot=n=>on===n,dot=(q,r,n)=>{ c.save(); c.beginPath(); c.arc(q[0],q[1],(r+1.5)*d,0,7); c.fillStyle=hot(n)?'rgba(255,132,71,0.32)':'rgba(4,16,24,0.45)'; c.fill(); c.beginPath(); c.arc(q[0],q[1],r*d,0,7); c.fillStyle=hot(n)?'#ff8447':'rgba(14,56,78,0.92)'; c.fill(); c.lineWidth=1.9*d; c.strokeStyle=hot(n)?'#fff4ec':'rgba(220,244,255,0.95)'; c.stroke(); c.restore(); };
- c.lineCap='round'; if(hot('turn')){ c.beginPath(); ring.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q)); c.lineWidth=2*d; c.setLineDash([5*d,5*d]); c.strokeStyle='#ffffffcc'; c.stroke(); c.setLineDash([]); }
+ const on=MAP.on,hot=n=>on===n,dot=(q,r,n,isNd)=>{ c.save(); c.beginPath(); c.arc(q[0],q[1],(r+1.5)*d,0,7); c.fillStyle=hot(n)?'rgba(255,132,71,0.34)':isNd?'rgba(48,18,6,0.52)':'rgba(4,16,24,0.45)'; c.fill(); c.beginPath(); c.arc(q[0],q[1],r*d,0,7); c.fillStyle=hot(n)?'#ff8447':isNd?'rgba(66,28,12,0.92)':'rgba(14,56,78,0.92)'; c.fill(); c.lineWidth=1.9*d; c.strokeStyle=hot(n)?'#fff4ec':isNd?'#ffb082':'rgba(220,244,255,0.95)'; c.stroke(); c.restore(); };
+ c.lineCap='round';
+ // Active-axis 2D manipulation guides (read-only, zero feedback into pull())
+ if(hot('turn')){ c.save(); c.beginPath(); ring.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q)); c.lineWidth=2*d; c.setLineDash([5*d,5*d]); c.strokeStyle='#ffffffcc'; c.stroke(); c.setLineDash([]);
+   for(let q=0;q<40;q+=10){ const pt=ring[q]; c.fillStyle=q===(m>0?0:20)?'#ff8447':'#dff4ff'; c.beginPath(); c.arc(pt[0],pt[1],(q===(m>0?0:20)?4.2:2.4)*d,0,7); c.fill(); } c.restore(); }
+ if(hot('press')||sim.press>.08){ const gx=pw[0]+(pw[0]>w*.75?-22:20)*d,gy=pw[1]-18*d,gh=36*d,pf=clamp(sim.press,0,1); c.save();
+   c.fillStyle='rgba(6,18,26,0.85)'; c.beginPath(); c.roundRect(gx-3.5*d,gy-2*d,7*d,gh+4*d,3.5*d); c.fill();
+   c.fillStyle=pf>=.6?'#6ee7b7':pf>=.15?'#38bdf8':'#87a9ba'; c.beginPath(); c.roundRect(gx-2*d,gy+gh*(1-pf),4*d,gh*pf,2*d); c.fill();
+   c.strokeStyle='rgba(255,255,255,0.45)'; c.lineWidth=1*d; for(const tk of[.4,.9]){ c.beginPath(); c.moveTo(gx-4*d,gy+gh*tk); c.lineTo(gx+4*d,gy+gh*tk); c.stroke(); } c.restore(); }
+ if(hot('tail')){ c.save(); c.strokeStyle='rgba(125,211,252,0.48)'; c.lineWidth=1.4*d; c.setLineDash([3*d,3*d]); c.beginPath(); c.arc(T[0],T[1],18*d,0,7); c.stroke(); c.setLineDash([]); c.restore(); }
  if(MAP.hint?.()){ const t=performance.now()/1500%1; for(const u of[t,(t+.5)%1]){ c.beginPath(); c.arc(T[0],T[1],(9+15*u)*d,0,7); c.strokeStyle=`rgba(255,132,71,${1-u})`; c.lineWidth=2.4*d; c.stroke(); } }
- dot(T,hot('tail')?10:8,'tail'); c.beginPath(); for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){ c.moveTo(T[0]+a*1.5*d,T[1]+b*1.5*d); c.lineTo(T[0]+a*4.6*d,T[1]+b*4.6*d); } c.lineWidth=1.8*d; c.stroke();
+ dot(T,hot('tail')?10:8,'tail'); c.strokeStyle='#fff'; c.beginPath(); for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){ c.moveTo(T[0]+a*1.5*d,T[1]+b*1.5*d); c.lineTo(T[0]+a*4.6*d,T[1]+b*4.6*d); } c.lineWidth=1.8*d; c.stroke();
  dot(tq,9,'turn'); c.beginPath(); c.arc(tq[0],tq[1],4.4*d,.6,5.4); c.stroke(); { const t=5.4,x=tq[0]+4.4*d*C(t),y=tq[1]+4.4*d*S(t); c.beginPath(); c.moveTo(x-3*d,y-.6*d); c.lineTo(x+.6*d,y+.8*d); c.lineTo(x+.9*d,y-3*d); c.stroke(); }
  dot(pw,9,'press'); c.beginPath(); for(const o of[-2.6,1.4]){ const x=pw[0]-dx*(o+1.6)*d,y=pw[1]-dy*(o+1.6)*d; c.moveTo(x+(dx*2.6-dy*3.4)*d,y+(dy*2.6+dx*3.4)*d); c.lineTo(x,y); c.lineTo(x+(dx*2.6+dy*3.4)*d,y+(dy*2.6-dx*3.4)*d); } c.stroke();
  MAP.handle=tq; MAP.tail=T; MAP.pressAt=pw;
  HD.n=null; if(cur.N&&sim.needle&&!sim.wire){ const{hub,e:E3,d:v,k:q}=cur.N,at2=t=>proj(add(hub,v,-t*q)),H=at2(0),E=proj(E3),free=sim.needle.len<.05; const ta=ease('ta',fit(8.2,4.6,at2)); let tb=Math.min(3.2,ta-2.6);
   const A=at2(ta),B=at2(tb),l=Math.hypot(at2(tb-1)[0]-B[0],at2(tb-1)[1]-B[1])/q,z=at2(tb-1),x=(z[0]-B[0])/l/q,y=(z[1]-B[1])/l/q,W=Math.max(7*d,Math.abs(l*.62*q)),slide=[mix(H[0],E[0],.45),mix(H[1],E[1],.45)];
   HD.n={aim:ok(A)?A:null,at:ok(B)&&l>3*d?B:null,slide:free&&ok(slide)?slide:null,x,y,l:Math.max(l,3*d),H,E,end:at2(9),W,ta,st:Math.hypot(...V3.sub(E3,hub))+ta*q,free};
-  c.strokeStyle='#fff'; c.lineWidth=1.8*d;
-  if(HD.n.slide){ dot(slide,7,'nslide'); c.beginPath(); c.arc(slide[0],slide[1],2.4*d,0,7); c.fillStyle='#fff'; c.fill(); }
-  if(HD.n.at){ dot(B,9,'needle'); c.beginPath(); for(const e of[1,-1]){ const X=B[0]+x*4.8*e*d,Y=B[1]+y*4.8*e*d; c.moveTo(B[0],B[1]); c.lineTo(X,Y); c.moveTo(X-(x*2.6*e-y*2.4)*d,Y-(y*2.6*e+x*2.4)*d); c.lineTo(X,Y); c.lineTo(X-(x*2.6*e+y*2.4)*d,Y-(y*2.6*e-x*2.4)*d); } c.stroke(); }
-  if(HD.n.aim){ dot(A,hot('naim')?10:8,'naim'); c.beginPath(); for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){ c.moveTo(A[0]+a*1.5*d,A[1]+b*1.5*d); c.lineTo(A[0]+a*4.6*d,A[1]+b*4.6*d); } c.stroke(); } } }
+  if(hot('needle')&&HD.n.at){ c.save(); c.strokeStyle='rgba(255,176,130,0.75)'; c.lineWidth=1.5*d; for(let tk=-2;tk<=2;tk++){ const px=B[0]+x*tk*9*d,py=B[1]+y*tk*9*d; c.beginPath(); c.moveTo(px-y*4*d,py+x*4*d); c.lineTo(px+y*4*d,py-x*4*d); c.stroke(); } c.restore(); }
+  c.strokeStyle='#fff4ec'; c.lineWidth=1.8*d;
+  if(HD.n.slide){ dot(slide,7.5,'nslide',1); c.beginPath(); c.arc(slide[0],slide[1],2.8*d,0,7); for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){ c.moveTo(slide[0]+a*2.8*d,slide[1]+b*2.8*d); c.lineTo(slide[0]+a*4.8*d,slide[1]+b*4.8*d); } c.stroke(); }
+  if(HD.n.at){ dot(B,9,'needle',1); c.beginPath(); for(const e of[1,-1]){ const X=B[0]+x*4.8*e*d,Y=B[1]+y*4.8*e*d; c.moveTo(B[0],B[1]); c.lineTo(X,Y); c.moveTo(X-(x*2.6*e-y*2.4)*d,Y-(y*2.6*e+x*2.4)*d); c.lineTo(X,Y); c.lineTo(X-(x*2.6*e+y*2.4)*d,Y-(y*2.6*e-x*2.4)*d); } c.stroke(); }
+  if(HD.n.aim){ dot(A,hot('naim')?10:8.5,'naim',1); c.beginPath(); c.arc(A[0],A[1],4.2*d,-2.4,-.7); c.arc(A[0],A[1],4.2*d,.7,2.4); c.stroke(); c.fillStyle='#fff4ec'; c.beginPath(); c.arc(A[0],A[1],1.6*d,0,7); c.fill(); } }
+ // 1-tap inline grip callout overlay (for touch & novice discovery)
+ if(MAP.helpLabels){ const tag=(pt,txt,col='#e0f5ff',oy=-18)=>{ if(!pt) return; c.save(); c.font=`600 ${11*d}px Barlow,sans-serif`; const tw=c.measureText(txt).width+10*d,tx=clamp(pt[0]-tw/2,6*d,w-tw-6*d),ty=clamp(pt[1]+oy*d,28*d,h-26*d);
+   c.fillStyle='rgba(5,15,22,0.92)'; c.beginPath(); c.roundRect(tx,ty-9*d,tw,18*d,4*d); c.fill(); c.strokeStyle=col; c.lineWidth=1*d; c.stroke();
+   c.fillStyle=col; c.textAlign='center'; c.textBaseline='middle'; c.fillText(txt,tx+tw/2,ty); c.restore(); };
+   tag(T,'Fan / rock','#7dd3fc',-20); tag(tq,'Turn','#7dd3fc',18); tag(pw,'Press','#7dd3fc',-19);
+   if(HD.n?.aim) tag(HD.n.aim,'Aim needle','#ffb082',-20);
+   if(HD.n?.at) tag(HD.n.at,'Advance','#ffb082',19);
+   if(HD.n?.slide) tag(HD.n.slide,'Entry','#ffb082',-18);
+   c.save(); c.font=`500 ${10.5*d}px Barlow,sans-serif`; const ht='Slide middle · Drag background to orbit · Hold for menu',hw=c.measureText(ht).width+14*d;
+   c.fillStyle='rgba(5,15,22,0.88)'; c.beginPath(); c.roundRect((w-hw)/2,h-24*d,hw,18*d,9*d); c.fill(); c.fillStyle='#bdd7e4'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(ht,w/2,h-15*d); c.restore(); } }
 const P0=(g,t)=>add(g.foot,g.up,t);
 /* part of the probe under a canvas point */
 function hit(px,py,slop){ if(!HD) return null; const near=(q,r)=>Math.hypot(px-q[0],py-q[1])<r*HD.d+slop,x=px-HD.F[0],y=py-HD.F[1],t=x*HD.dx+y*HD.dy,o=Math.abs(-x*HD.dy+y*HD.dx); if(near(HD.tq,10)) return'turn'; const N=HD.n; if(N){ const o=[['naim',N.aim,12],['needle',N.at,11],['nslide',N.slide,10]].filter(q=>q[1]&&near(q[1],q[2])).sort((a,b)=>Math.hypot(px-a[1][0],py-a[1][1])-Math.hypot(px-b[1][0],py-b[1][1])); if(o.length) return o[0][0]; } if(near(HD.pw,10)) return'press'; if(near(HD.T,12)) return'tail'; if(N){ const seg=(A,B)=>{ const a=B[0]-A[0],b=B[1]-A[1],t=clamp(((px-A[0])*a+(py-A[1])*b)/(a*a+b*b||1),0,1); return[Math.hypot(px-A[0]-a*t,py-A[1]-b*t),t]; },[q,u]=seg(N.H,N.end),[f]=seg(N.E,N.H); if(q<N.W+slop*.5) return u>.6?'naim':'needle'; if(N.free&&f<5*HD.d+slop*.5) return'nslide'; } if(t>-HD.w*.7&&t<HD.L*1.12&&o<HD.w*.8+slop) return t>HD.L*.6?'tail':'body'; return null; }
@@ -268,18 +288,25 @@ function back(s,x,y,key){ const n=normal(s,x,y,s.small?.5:1.1),z=SCENES[key].ski
 const mod3=(sim,n,s)=>Math.max(.35,(s.small?4.2:7)-n.len);
 
 return{
- low:0, /* the resolution step the last picture was drawn at */ used:0, ok:()=>!dead, get az(){return azT},
- reset(a,e,key){ const c=SC[key]?.cam||[0,52]; az=azT=a??c[0]; el=elT=e??c[1]; anc=null; },
- view(){ const o=SC[key0]?.see||[[0,52],[-58,42],[58,42],[0,86]],i=(o.findIndex(q=>q[0]===azT&&q[1]===elT)+1)%o.length; [azT,elT]=o[i]; },
- preset(name,key=key0){ const s=SC[key]; if(!s) return; if(name==='side'){ [azT,elT]=s.side?(s.see?.[2]||[-62,104]):key==='ij'?[-74,28]:[74,28]; } else if(name==='top'){ [azT,elT]=s.side?(s.see?.[1]||[-90,88]):[0,86]; } else { const c=s.cam||(key==='ij'?[-34,44]:['femoral','radial','axillary'].includes(key)?[34,44]:[0,52]); [azT,elT]=c; } },
+ low:0, /* the resolution step the last picture was drawn at */ used:0, ok:()=>!dead, get az(){return azT}, get cam(){return camPreset}, get fill(){return cur?.fill||0},
+ reset(a,e,key){ const c=SC[key]?.cam||[0,52]; az=azT=a??c[0]; el=elT=e??c[1]; anc=null; camPreset='front'; },
+ view(){ const o=SC[key0]?.see||[[0,52],[-58,42],[58,42],[0,86]],i=(o.findIndex(q=>q[0]===azT&&q[1]===elT)+1)%o.length; [azT,elT]=o[i]; camPreset=null; },
+ preset(name,key=key0){ const s=SC[key]; if(!s) return; camPreset=name; if(name==='side'){ [azT,elT]=s.side?(s.see?.[2]||[-62,104]):key==='ij'?[-74,28]:[74,28]; } else if(name==='top'){ [azT,elT]=s.side?(s.see?.[1]||[-90,88]):[0,86]; } else { const c=s.cam||(key==='ij'?[-34,44]:['femoral','radial','axillary'].includes(key)?[34,44]:[0,52]); [azT,elT]=c; } },
  /* returns false when 3D is not available, so the flat map is drawn instead */
  paint(c2,sim,xray,needle){ if(dead) return false; try{ if(!gl) init(); const c=c2.getContext('2d'),w=c2.width,h=c2.height; this.used=this.low; if(cv.width!==w>>this.low||cv.height!==h>>this.low){cv.width=w>>this.low;cv.height=h>>this.low;sig=''}
-  if(!hold&&cur?.next&&anc&&ancKey===sim.key){ const g=frameOf(sim).mid; still=Math.hypot(...V3.sub(g,anc))<.03; } az+=(azT-az)*.25; el+=(elT-el)*.25; if(Math.abs(azT-az)<.2) az=azT; if(Math.abs(elT-el)<.2) el=elT;
-  const calm=MAP.calm?.matches,dt=Math.min(.12,(performance.now()-(last||0))/1000); last=performance.now(); if(key0!==sim.key){ key0=sim.key; fill=0; } if(sim.tipIn){ art=sim.tipIn.art; fill=calm?1:Math.min(1,fill+dt*(art?1.1*sim.ph.pulse()+.12:.42)); } else if(!needle||needle.len<.05) fill=calm?0:Math.max(0,fill-dt*2.5);
+  const calm=!!MAP.calm?.matches;
+  if(!hold&&cur?.next&&anc&&ancKey===sim.key){ const g=frameOf(sim).mid; still=Math.hypot(...V3.sub(g,anc))<.03; }
+  if(calm){ az=azT; el=elT; } else { az+=(azT-az)*.25; el+=(elT-el)*.25; if(Math.abs(azT-az)<.2) az=azT; if(Math.abs(elT-el)<.2) el=elT; }
+  const dt=Math.min(.12,(performance.now()-(last||0))/1000); last=performance.now(); if(key0!==sim.key){ key0=sim.key; fill=0; } if(sim.tipIn){ art=sim.tipIn.art; fill=calm?1:Math.min(1,fill+dt*(art?1.1*sim.ph.pulse()+.12:.42)); } else if(!needle||needle.len<.05) fill=calm?0:Math.max(0,fill-dt*2.5);
   const body=SC[sim.key].body&&!calm&&MAP.fast,br=body?Math.round(.42*sim.ph.breath()*40)/40:0; cur={...(cur||{}),fill,art,br};
   const p=sim.pose,g=[sim.key,sim.probeType,sim.m.steer||0,sim.head?1:0,sim.headTurn?1:0,br,Math.round(fill*50),sim.wire&&sim.wireT<1?sim.wireT:1,p.x,p.y,p.rot,p.tilt,p.rock,still||hold?0:sim.frames,sim.press,sim.depth,xray,az,el,needle&&[needle.entry,needle.dir,needle.len],!!sim.wire,sim.tipIn&&sim.tipIn.art,xray&&sim.frames>>2].join();
   if(g!==sig){ render(sim,xray,needle); sig=g; if(gl.isContextLost()){dead=true;return false} }
   c.setTransform(1,0,0,1,0,0); c.drawImage(cv,0,0,w,h); const low=2**this.low,proj=p=>proj0(p).map(q=>q*low); const s=cur.s,d=devicePixelRatio||1,key=sim.key;
+  /* Pre-puncture angle & beam intersection trajectory preview in Cutaway study mode */
+  if(xray&&needle&&needle.len<.05&&cur.N&&sim.basis&&!sim.wire){
+    const b=sim.basis,N3=cur.N,e0=V3.dot(V3.sub(needle.entry,b.o),b.e),de=V3.dot(needle.dir,b.e),tCross=Math.abs(de)>1e-4?-e0/de:-1;
+    if(tCross>0&&tCross<6){ const p0=proj(N3.e),p1=proj(add(N3.e,N3.d,tCross)); c.save(); c.setLineDash([4*d,4*d]); c.strokeStyle='rgba(255,156,105,0.78)'; c.lineWidth=1.6*d; c.beginPath(); c.moveTo(...p0); c.lineTo(...p1); c.stroke(); c.setLineDash([]); c.strokeStyle='#ff8447'; c.lineWidth=2*d; c.beginPath(); c.arc(p1[0],p1[1],5.5*d,0,7); c.stroke(); c.restore(); }
+  }
   /* Cutaway needle shaft-vs-tip beam crossing callout (docked cleanly at bottom-left with leader lines) */
   if(xray&&needle&&needle.len>.05&&cur.N&&sim.basis){
     const b=sim.basis,N3=cur.N,e0=V3.dot(V3.sub(needle.entry,b.o),b.e),de=V3.dot(needle.dir,b.e),tCross=Math.abs(de)>1e-4?-e0/de:-1;
@@ -303,10 +330,10 @@ return{
     }
   }
   c.font=`600 ${12.5*d}px Barlow,sans-serif`; c.textAlign='center'; c.lineJoin='round';
-  const placed=MAP.grips&&HD?[HD.tq,HD.pw,HD.T,HD.n?.at,HD.n?.aim,HD.n?.slide].filter(Boolean).map(q=>[q[0],q[1]+4*d,9*d]):[]; for(const[x,y,t]of MAP.labels[key]){ const q=proj([x,y,at(s,s.H,x,y)+.1]),m=c.measureText(t).width/2+6; const X=clamp(q[0],m,w-m),Y0=clamp(q[1],18*d,h-8*d),hitL=y=>placed.some(b=>Math.abs(b[0]-X)<b[2]+m&&Math.abs(b[1]-y)<15*d); const id=key+t,L=LB[id]||(LB[id]={o:null,s:0}); if(L.o==null||!hold){ for(const o of[...(L.o==null?[]:[L.o]),0,-1,1,-1.6,1.6,-2.2,2.2]) if(!hitL(Y0+o*15.5*d)&&Y0+o*15.5*d>14*d&&Y0+o*15.5*d<h-4*d){ if(L.o==null) L.s=o; L.o=o; break; } L.o??=0; L.s+=(L.o-L.s)*.2; } const Y=Y0+L.s*15.5*d; placed.push([X,Y,m]); c.lineWidth=3.5*d; c.strokeStyle='#0b1c26cc'; c.strokeText(t,X,Y); c.fillStyle='#fff'; c.fillText(t,X,Y); }
+  const placed=MAP.grips&&HD?[HD.tq,HD.pw,HD.T,HD.n?.at,HD.n?.aim,HD.n?.slide].filter(Boolean).map(q=>[q[0],q[1]+4*d,9*d]):[]; for(const[x,y,t]of MAP.labels[key]){ const q=proj([x,y,at(s,s.H,x,y)+.1]),m=c.measureText(t).width/2+6; const X=clamp(q[0],m,w-m),Y0=clamp(q[1],18*d,h-8*d),hitL=y=>placed.some(b=>Math.abs(b[0]-X)<b[2]+m&&Math.abs(b[1]-y)<15*d); const id=key+t,L=LB[id]||(LB[id]={o:null,s:0}); if(L.o==null||!hold){ for(const o of[...(L.o==null?[]:[L.o]),0,-1,1,-1.6,1.6,-2.2,2.2]) if(!hitL(Y0+o*15.5*d)&&Y0+o*15.5*d>14*d&&Y0+o*15.5*d<h-4*d){ if(L.o==null) L.s=o; L.o=o; break; } L.o??=0; L.s=calm?L.o:L.s+(L.o-L.s)*.2; } const Y=Y0+L.s*15.5*d; placed.push([X,Y,m]); c.lineWidth=3.5*d; c.strokeStyle='#0b1c26cc'; c.strokeText(t,X,Y); c.fillStyle='#fff'; c.fillText(t,X,Y); }
   MAP.hm=SCENES[key].marker==='right'?-1:1; MAP.hr=1; MAP.s=1; if(MAP.grips) grips(c,sim,d,proj); else HD=null;
   return true; }catch(e){ console.warn('3D view off:',e); dead=true; return false; } },
  /* canvas position of a point on the skin */ spot:(x,y)=>proj0([x,y,at(cur.s,cur.s.H,x,y)+.08]).map(q=>q*2**P3.used),
  pick:(x,y)=>pick(x/2**P3.used,y/2**P3.used),
- hit, foot:sim=>glideOn(cur.s,sim.pose.x,sim.pose.y).map(q=>q*2**P3.used), slide:(sim,x,y)=>slide(sim,x/2**P3.used,y/2**P3.used), spin:(x,y)=>spin(x/2**P3.used,y/2**P3.used), lean:(sim,x,y)=>lean(sim,x/2**P3.used,y/2**P3.used,HD.st), swing:(sim,x,y)=>swing(sim,x/2**P3.used,y/2**P3.used,HD.n.st), hold(v){hold=v;PT=null}, get grip(){return HD}, orbit(dx,dy){ azT=((azT+dx+180)%360+360)%360-180; if(Math.abs(azT-az)>180) az+=az<azT?360:-360; elT=SC[key0]?.cam?clamp(elT+dy,62,150):clamp(elT+dy,24,87); az=azT; el=elT; } };
+ hit, foot:sim=>glideOn(cur.s,sim.pose.x,sim.pose.y).map(q=>q*2**P3.used), slide:(sim,x,y)=>slide(sim,x/2**P3.used,y/2**P3.used), spin:(x,y)=>spin(x/2**P3.used,y/2**P3.used), lean:(sim,x,y)=>lean(sim,x/2**P3.used,y/2**P3.used,HD.st), swing:(sim,x,y)=>swing(sim,x/2**P3.used,y/2**P3.used,HD.n.st), hold(v){hold=v;PT=null}, get grip(){return HD}, orbit(dx,dy){ camPreset=null; azT=((azT+dx+180)%360+360)%360-180; if(Math.abs(azT-az)>180) az+=az<azT?360:-360; elT=SC[key0]?.cam?clamp(elT+dy,62,150):clamp(elT+dy,24,87); az=azT; el=elT; } };
 })();

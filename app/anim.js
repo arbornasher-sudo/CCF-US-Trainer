@@ -3,65 +3,80 @@
 window.ANIM = (() => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const ok = () => typeof anime === 'function' && !calm.matches;
+  const clean = els => {
+    if (!els) return;
+    const list = els.length != null && !els.tagName ? Array.from(els) : [els];
+    for (const el of list) if (el && el.style) { el.style.opacity = ''; el.style.transform = ''; }
+  };
 
   function lessonEnter() {
     if (!ok()) return;
-    const panel = document.getElementById('lesson');
+    const panel = document.getElementById('lessonBody') || document.getElementById('lesson');
     if (!panel) return;
+    const heads = panel.querySelectorAll('h2, .lead, .leadd');
+    const bars = panel.querySelectorAll('.prog i');
+    const items = panel.querySelectorAll('.steps li');
+    anime.remove([heads, bars, items]);
     const tl = anime.timeline({ easing: 'cubicBezier(0.22, 1, 0.36, 1)' });
     tl.add({
-      targets: panel.querySelectorAll('h2, .lead, .leadd'),
-      translateY: [10, 0],
+      targets: heads,
+      translateY: [8, 0],
       opacity: [0, 1],
-      duration: 340,
-      delay: anime.stagger(40),
+      duration: 240,
+      delay: anime.stagger(25),
+      complete: () => clean(heads),
     })
       .add(
         {
-          targets: panel.querySelectorAll('.prog i'),
-          scaleX: [0.2, 1],
+          targets: bars,
+          scaleX: [0.3, 1],
           opacity: [0, 1],
-          duration: 320,
-          delay: anime.stagger(24),
+          duration: 220,
+          delay: anime.stagger(14),
+          complete: () => clean(bars),
         },
-        '-=240'
+        '-=180'
       )
       .add(
         {
-          targets: panel.querySelectorAll('.steps li'),
-          translateX: [12, 0],
+          targets: items,
+          translateX: [8, 0],
           opacity: [0, 1],
-          duration: 360,
-          delay: anime.stagger(28),
+          duration: 240,
+          delay: anime.stagger(16),
+          complete: () => clean(items),
         },
-        '-=220'
+        '-=160'
       );
   }
 
   function stepDone() {
     if (!ok()) return;
-    const panel = document.getElementById('lesson');
+    const panel = document.getElementById('lessonBody') || document.getElementById('lesson');
     if (!panel) return;
     const freshBar = panel.querySelector('.prog i.fresh');
     const nowStep = panel.querySelector('.steps li.now');
-    const tl = anime.timeline({ easing: 'spring(1, 88, 12, 0)' });
+    const tl = anime.timeline({ easing: 'cubicBezier(0.22, 1, 0.36, 1)' });
     if (freshBar) {
+      anime.remove(freshBar);
       tl.add({
         targets: freshBar,
-        scaleX: [0.1, 1],
-        duration: 460,
+        scaleX: [0.15, 1],
+        duration: 300,
+        complete: () => clean(freshBar),
       });
     }
     if (nowStep) {
+      anime.remove(nowStep);
       tl.add(
         {
           targets: nowStep,
-          translateY: [10, 0],
-          scale: [0.985, 1],
-          opacity: [0.3, 1],
-          duration: 420,
+          translateY: [8, 0],
+          opacity: [0.7, 1],
+          duration: 260,
+          complete: () => clean(nowStep),
         },
-        freshBar ? '-=320' : 0
+        freshBar ? '-=200' : 0
       );
     }
   }
@@ -73,11 +88,12 @@ window.ANIM = (() => {
     anime.remove(cards);
     anime({
       targets: cards,
-      translateY: [14, 0],
+      translateY: [10, 0],
       opacity: [0, 1],
-      duration: 420,
-      delay: anime.stagger(26, { start: 40 }),
+      duration: 180,
+      delay: anime.stagger(8, { start: 10 }),
       easing: 'cubicBezier(0.22, 1, 0.36, 1)',
+      complete: () => clean(cards),
     });
   }
 
@@ -85,22 +101,25 @@ window.ANIM = (() => {
     if (!ok()) return;
     const box = document.querySelector('#lesson .report');
     if (!box) return;
+    const rows = box.querySelectorAll('dl dt, dl dd');
+    anime.remove([box, rows]);
     const tl = anime.timeline({ easing: 'cubicBezier(0.22, 1, 0.36, 1)' });
     tl.add({
       targets: box,
-      translateY: [14, 0],
-      scale: [0.97, 1],
+      translateY: [10, 0],
       opacity: [0, 1],
-      duration: 420,
+      duration: 280,
+      complete: () => clean(box),
     }).add(
       {
-        targets: box.querySelectorAll('dl dt, dl dd'),
-        translateY: [8, 0],
+        targets: rows,
+        translateY: [6, 0],
         opacity: [0, 1],
-        duration: 300,
-        delay: anime.stagger(22),
+        duration: 200,
+        delay: anime.stagger(14),
+        complete: () => clean(rows),
       },
-      '-=260'
+      '-=180'
     );
   }
 
@@ -110,10 +129,10 @@ window.ANIM = (() => {
     anime({
       targets: el,
       translateX: ['-50%', '-50%'],
-      translateY: [14, 0],
-      scale: [0.95, 1],
-      duration: 340,
-      easing: 'spring(1, 90, 13, 0)',
+      translateY: [-8, 0],
+      scale: [0.96, 1],
+      duration: 220,
+      easing: 'cubicBezier(0.22, 1, 0.36, 1)',
     });
   }
 
@@ -122,10 +141,11 @@ window.ANIM = (() => {
     anime.remove(el);
     anime({
       targets: el,
-      scale: [0.92, 1],
+      scale: [0.94, 1],
       opacity: [0, 1],
-      duration: 240,
+      duration: 180,
       easing: 'cubicBezier(0.22, 1, 0.36, 1)',
+      complete: () => clean(el),
     });
   }
 

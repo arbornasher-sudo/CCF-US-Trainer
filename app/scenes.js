@@ -68,43 +68,43 @@ const FVIEWS={
 
 /* Heart patients. ivc is maximum diameter in cm, col is collapse with a sniff, vti in cm, plr is the relative rise in VTI with leg raise. */
 const HEARTS={
- normal:{name:'Normal heart',hr:70,ef:.6,r:2.35,th:.9,rv:1,ivc:1.7,col:.62,vti:20,plr:.05,mo:1},
- dry:{name:'Hypovolaemia',hr:116,ef:.76,r:1.75,th:1.05,rv:.82,ivc:.95,col:.95,vti:12,plr:.28,mo:1},
- lvf:{name:'Severe LV systolic failure',hr:98,ef:.2,r:3.05,th:.8,rv:1.08,ivc:2.6,col:.15,vti:9,plr:.02,mo:.42,la:1.2},
- rvf:{name:'Acute right heart strain',hr:112,ef:.66,r:1.95,th:.9,rv:1.42,ivc:2.5,col:.12,vti:11,plr:.02,mo:.9,flat:1,rvfn:.35},
- tamp:{name:'Pericardial effusion with tamponade',hr:122,ef:.66,r:1.85,th:1,rv:.8,ivc:2.5,col:.08,vti:10,plr:.08,mo:.95,eff:1.5},
- pleff:{name:'Left pleural effusion (PLAX)',hr:84,ef:.6,r:2.35,th:.9,rv:1,ivc:1.7,col:.55,vti:19,plr:.05,mo:1,pleff:1.15}};
+ normal:{name:'Normal heart',hr:70,ef:.6,r:2.35,th:.9,rv:1,ivc:1.7,col:.62,vti:20,plr:.05,mo:1,vignette:'42-year-old with mild dizziness after standing. BP 118/74, HR 70, SpO2 99%.'},
+ dry:{name:'Hypovolaemia',hr:116,ef:.76,r:1.75,th:1.05,rv:.82,ivc:.95,col:.95,vti:12,plr:.28,mo:1,vignette:'54-year-old after 3 days of vomiting and diarrhoea. BP 84/52, HR 116, dry mucous membranes.'},
+ lvf:{name:'Severe LV systolic failure',hr:98,ef:.2,r:3.05,th:.8,rv:1.08,ivc:2.6,col:.15,vti:9,plr:.02,mo:.42,la:1.2,vignette:'68-year-old with worsening orthopnoea and ankle oedema. BP 92/60, HR 98, SpO2 91%.'},
+ rvf:{name:'Acute right heart strain',hr:112,ef:.66,r:1.95,th:.9,rv:1.42,ivc:2.5,col:.12,vti:11,plr:.02,mo:.9,flat:1,rvfn:.35,vignette:'61-year-old with sudden dyspnoea 10 days after hip surgery. BP 88/56, HR 112, SpO2 88%.'},
+ tamp:{name:'Pericardial effusion with tamponade',hr:122,ef:.66,r:1.85,th:1,rv:.8,ivc:2.5,col:.08,vti:10,plr:.08,mo:.95,eff:1.5,vignette:'49-year-old with chest tightness and distended neck veins. BP 80/54, HR 122, muffled heart sounds.'},
+ pleff:{name:'Left pleural effusion (PLAX)',hr:84,ef:.6,r:2.35,th:.9,rv:1,ivc:1.7,col:.55,vti:19,plr:.05,mo:1,pleff:1.15,vignette:'66-year-old with gradual breathlessness and dullness at the left base. BP 124/76, HR 84.'}};
 /* Lung patients: slide in cm, b is the share of B-line bins filled. */
 const LUNGS={
- normal:{name:'Normal aerated lung',slide:1,b:.05,ptx:-99,eff:0,con:0},
- ptx:{name:'Pneumothorax with lung point',slide:1,b:.05,ptx:4.6,eff:0,con:0},
- b:{name:'Interstitial syndrome',slide:.9,b:.62,ptx:-99,eff:0,con:0},
- eff:{name:'Pleural effusion',slide:.8,b:.12,ptx:-99,eff:.8,con:0},
- effc:{name:'Complex effusion (plankton)',slide:.8,b:.14,ptx:-99,eff:.95,con:0,plank:1},
- con:{name:'Consolidation',slide:.5,b:.25,ptx:-99,eff:0,con:1},
- subq:{name:'Subcutaneous emphysema',slide:1,b:.05,ptx:-99,eff:0,con:0,subq:1},
- apnea:{name:'No ventilation of this lung',slide:0,b:.05,ptx:-99,eff:0,con:0,pulse:1}};
+ normal:{name:'Normal aerated lung',slide:1,b:.05,ptx:-99,eff:0,con:0,vignette:'34-year-old with sharp chest-wall pain after lifting. BP 122/76, HR 78, SpO2 99%.'},
+ ptx:{name:'Pneumothorax with lung point',slide:1,b:.05,ptx:4.6,eff:0,con:0,vignette:'29-year-old tall smoker with sudden right pleuritic pain. HR 108, SpO2 93%, reduced right breath sounds.'},
+ b:{name:'Interstitial syndrome',slide:.9,b:.62,ptx:-99,eff:0,con:0,vignette:'74-year-old with acute breathlessness and bilateral crackles. BP 156/92, HR 102, SpO2 89%.'},
+ eff:{name:'Pleural effusion',slide:.8,b:.12,ptx:-99,eff:.8,con:0,vignette:'63-year-old with progressive dyspnoea and stony dullness at the right base. SpO2 94%.'},
+ effc:{name:'Complex effusion (plankton)',slide:.8,b:.14,ptx:-99,eff:.95,con:0,plank:1,vignette:'59-year-old with fever, cough and right chest pain for 6 days. Temp 38.6 °C, SpO2 92%.'},
+ con:{name:'Consolidation',slide:.5,b:.25,ptx:-99,eff:0,con:1,vignette:'67-year-old with productive cough, rigors and bronchial breathing at the right base. Temp 39.0 °C.'},
+ subq:{name:'Subcutaneous emphysema',slide:1,b:.05,ptx:-99,eff:0,con:0,subq:1,vignette:'44-year-old after blunt chest trauma with palpable crepitus over the right chest wall.'},
+ apnea:{name:'No ventilation of this lung',slide:0,b:.05,ptx:-99,eff:0,con:0,pulse:1,vignette:'51-year-old immediately after emergency intubation. SpO2 drifting to 91%, check right-sided ventilation.'}};
 
 /* Abdominal aorta patients (r = outer radius in cm). */
 const AORTAS={
- normal:{name:'Normal aorta (2.0 cm)',r:1.0,clot:0,gas:.78},
- ectasia:{name:'Aortic ectasia (2.8 cm)',r:1.4,clot:0,gas:.72},
- aaa:{name:'Abdominal aortic aneurysm (4.6 cm)',r:2.3,clot:.38,gas:.72},
- large:{name:'Large AAA with thrombus (6.2 cm)',r:3.1,clot:.52,gas:.65}};
+ normal:{name:'Normal aorta (2.0 cm)',r:1.0,clot:0,gas:.78,vignette:'67-year-old with epigastric discomfort after meals. BP 126/78, HR 74.'},
+ ectasia:{name:'Aortic ectasia (2.8 cm)',r:1.4,clot:0,gas:.72,vignette:'72-year-old smoker for routine abdominal aortic screening. BP 138/82, HR 76.'},
+ aaa:{name:'Abdominal aortic aneurysm (4.6 cm)',r:2.3,clot:.38,gas:.72,vignette:'76-year-old with aching back pain and a pulsatile midline mass. BP 112/68, HR 92.'},
+ large:{name:'Large AAA with thrombus (6.2 cm)',r:3.1,clot:.52,gas:.65,vignette:'79-year-old with sudden severe flank pain and light-headedness. BP 86/54, HR 114.'}};
 const AVIEWS={
  trans:{short:'Aorta, transverse (across)',pose:{x:0,y:0,rot:0,tilt:0,rock:0},depth:16},
  long:{short:'Aorta, long axis (lengthwise)',pose:{x:.7,y:0,rot:-90,tilt:0,rock:0},depth:16}};
 /* Bladder volume patients. */
 const BLADDERS={
- low:{name:'Low volume (~90 mL)',fill:.56,ml:90},
- mod:{name:'Moderate volume (~270 mL)',fill:.88,ml:270},
- full:{name:'Urinary retention (~620 mL)',fill:1.16,ml:620}};
+ low:{name:'Low volume (~90 mL)',fill:.56,ml:90,vignette:'62-year-old post-op patient who has not passed urine for 4 hours. Comfortable, non-tender.'},
+ mod:{name:'Moderate volume (~270 mL)',fill:.88,ml:270,vignette:'70-year-old with mild suprapubic fullness after catheter removal 3 hours ago.'},
+ full:{name:'Urinary retention (~620 mL)',fill:1.16,ml:620,vignette:'78-year-old with painful suprapubic distension and inability to void for 9 hours.'}};
 /* DVT 2-point compression patients (on femoral anatomy). */
 const DVTS={
- normal:{name:'No clot (veins compress fully)',clotAt:null},
- cfv:{name:'Common femoral vein DVT',clotAt:'Common femoral vein'},
- fv:{name:'Distal femoral vein DVT',clotAt:'Femoral vein'},
- gsv:{name:'Saphenofemoral junction clot',clotAt:'Great saphenous vein'}};
+ normal:{name:'No clot (veins compress fully)',clotAt:null,vignette:'48-year-old with mild calf ache after a long flight. Minimal swelling, Wells score 1.'},
+ cfv:{name:'Common femoral vein DVT',clotAt:'Common femoral vein',vignette:'63-year-old with unilateral whole-leg swelling and thigh tenderness 12 days after surgery.'},
+ fv:{name:'Distal femoral vein DVT',clotAt:'Femoral vein',vignette:'57-year-old with swollen right calf and medial thigh ache. Groin looks reassuring — check distally.'},
+ gsv:{name:'Saphenofemoral junction clot',clotAt:'Great saphenous vein',vignette:'52-year-old with a tender, firm cord along the upper inner thigh near the groin.'}};
 /* Integrated RUSH / Shock capstone patients. */
 const SHOCKS={
  hypo:{name:'Hypovolaemic shock (bleeding)',heart:'dry',lung:'normal',trauma:'liver',vignette:'58-year-old after a fall. BP 76/44, HR 122, cool skin, tender right abdomen.'},
@@ -117,13 +117,13 @@ const RWINDOWS={heart:'Heart (Pump)',lung:'Lung',ruq:'Right flank',pelvis:'Pelvi
 
 /* Trauma patients. ruq, luq and pelvis are how much free fluid shows in each window (0 to 1), chest is blood above the right diaphragm. */
 const TRAUMA={
- neg:{name:'No free fluid',ruq:0,luq:0,pelvis:0},
- liver:{name:'Blood around the liver',ruq:.66,luq:0,pelvis:.7},
- spleen:{name:'Blood around the spleen',ruq:.3,luq:.52,pelvis:.8},
- pelvic:{name:'Blood low in the pelvis only',ruq:0,luq:0,pelvis:1.1},
- heart:{name:'Blood around the heart',ruq:0,luq:0,pelvis:0,heart:'tamp'},
- chest:{name:'Blood in the right chest',ruq:0,luq:0,pelvis:0,chest:.8,lung:'eff'},
- ptx:{name:'Collapsed right lung',ruq:0,luq:0,pelvis:0,lung:'ptx'}};
+ neg:{name:'No free fluid',ruq:0,luq:0,pelvis:0,vignette:'31-year-old belted driver in a low-speed collision. BP 124/76, HR 82, mild abdominal bruising.'},
+ liver:{name:'Blood around the liver',ruq:.66,luq:0,pelvis:.7,vignette:'43-year-old motorcyclist with right upper abdominal tenderness. BP 92/58, HR 116.'},
+ spleen:{name:'Blood around the spleen',ruq:.3,luq:.52,pelvis:.8,vignette:'27-year-old cyclist struck on the left flank. BP 88/54, HR 120, left shoulder tip pain.'},
+ pelvic:{name:'Blood low in the pelvis only',ruq:0,luq:0,pelvis:1.1,vignette:'38-year-old after a fall from height with lower abdominal pain. BP 96/62, HR 110.'},
+ heart:{name:'Blood around the heart',ruq:0,luq:0,pelvis:0,heart:'tamp',vignette:'26-year-old with a central anterior chest wound. BP 78/50, HR 128, distended neck veins.'},
+ chest:{name:'Blood in the right chest',ruq:0,luq:0,pelvis:0,chest:.8,lung:'eff',vignette:'47-year-old with blunt right rib fractures, SpO2 90%, dullness at the right base.'},
+ ptx:{name:'Collapsed right lung',ruq:0,luq:0,pelvis:0,lung:'ptx',vignette:'33-year-old after chest trauma with absent right breath sounds and SpO2 89%.'}};
 const FLANK={ruq:1,luq:1,pelvis:1};
 
 const bump=(x,a,b)=>x<=a||x>=b?0:Math.sin(Math.PI*(x-a)/(b-a))**2, sm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};

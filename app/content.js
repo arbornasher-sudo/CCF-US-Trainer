@@ -79,7 +79,7 @@ const MODULES=[
  steps:[
  {t:'Get the inferior vena cava in long axis.',ok:s=>s.match('ivc')>.75,tip:'Probe below the ribs, marker toward the head. In this simulator the heart is on the right of the screen.'},
  {t:'Freeze at its widest and measure the diameter, about 2 cm below the right atrium.',ok:s=>s.calNear(s.ph.now?.ivcMax,.35),tip:'Measure at a right angle to the vessel walls.'},
- {t:'Unfreeze, switch to M-mode through the vein, and ask for a sniff.',ok:s=>!s.m.frozen&&s.m.mode==='m'&&s.ph.sn>0,tip:'Drag the dotted line so it crosses the vein. The Sniff button is under the patient list.'},
+ {t:'Unfreeze, switch to M-mode through the vein, and ask for a sniff.',ok:s=>!s.m.frozen&&s.m.mode==='m'&&s.ph.sn>0,tip:'Drag the dotted line across the vein and press Sniff. In M-mode, drag two calipers (widest and narrowest) on the strip to see automatic collapsibility and estimated RAP.'},
  Q('This vein is 1.7 cm and collapses by more than half with a sniff. What right atrial pressure does that suggest?',['About 3 mmHg','About 8 mmHg','About 15 mmHg'],0,'2.1 cm or less with at least 50% collapse gives about 3 mmHg (range 0 to 5).'),
  {t:'Return to B-mode and get the apical five chamber view.',ok:s=>s.match('a5c')>.78,tip:'You need the outflow tract lined up with the beam.'},
  {t:'Turn on Doppler and place the gate just below the aortic valve. Wait for a VTI reading near 20 cm.',ok:s=>s.m.mode==='pw'&&s.vti&&Math.abs(s.vti-s.ph.now.vti)/s.ph.now.vti<.2,tip:'Drag the gate on the image. If the angle to flow is wide, the VTI reads low.'},
