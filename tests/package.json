@@ -1,0 +1,6 @@
+{
+  "name": "ultrasound-trainer-tests",
+  "private": true,
+  "scripts": { "setup": "npm install && npx playwright install chromium", "test": "node run-all.js" },
+  "dependencies": { "playwright": "^1.56.0" }
+}
