@@ -1,0 +1,351 @@
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(){try{return JSON.parse(localStorage.getItem('ust1'))||{}}catch{return{}}},set(v){try{localStorage.setItem('ust1',JSON.stringify(v))}catch{}}};
+const saved=Object.assign({done:{},streak:{},log:[]},store.get());
+const record=o=>{saved.log.push({d:Date.now(),id:mod.id,test:exam?1:0,...o});if(saved.log.length>600)saved.log.shift();store.set(saved)};
+let sim,mod,step=0,hold=0,drag=null,hover=null,hoverName='',kase=null,ready=false,report=null,ivl=[],last=0,resized=false,answered=null,exam=false,begun=0,quiz=null,guide=false,anon=false,snap=false;
+const ov=$('ov'),map=$('map'),gl=$('gl');
+const toast=(t,bad)=>{const e=$('toast');e.textContent=t;e.className=bad?'on bad':'on';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',bad?5200:2800)};
+const cm=(x,d=1)=>x.toFixed(d)+' cm';
+
+/* ---------- questions the lessons ask about the current state ---------- */
+Object.assign(Sim.prototype,{
+ targetV(){ const n=mod.target; return this.vs.find(v=>n?v.name===n:v.target); },
+ crossing(v){ let best=null; for(let t=Math.max(v.t[0],-8);t<=Math.min(v.t[1],8);t+=.05){ const q=this.project(vesselPoint(v,t)),e=Math.abs(q.el); if(!best||e<Math.abs(best.el)) best={...q,t}; } return best; },
+ centred(long){ const v=this.targetV(); if(!v) return false; const along=Math.abs(V3.dot(v.d,this.basis.l)); if(long){ if(along<.84) return false; let a=1,b=0; for(let t=-6;t<=6;t+=.1){ const q=this.project(vesselPoint(v,t)); if(q.in&&Math.abs(q.el)<v.rx*.75){a=Math.min(a,q.u);b=Math.max(b,q.u)} } return b-a>.6; } const q=this.crossing(v); return along<.55&&q.in&&Math.abs(q.el)<.1&&q.u>.34&&q.u<.66; },
+ inView(){ const v=this.targetV(); if(!v) return false; if(mod.plane==='in') return this.centred(true); const q=this.crossing(v); return Math.abs(q.el)<.2&&q.in; },
+ flowInTarget(){ const v=this.targetV(); return this.centred(true)&&Math.abs(V3.dot(v.d,this.basis.a))>.16||this.centred()&&Math.abs(V3.dot(v.d,this.basis.a))>.2; },
+ match(k){ const b=this.basis,T=basisOf(VIEWS[k].pose,this.sc.skin),an=(p,q)=>Math.acos(clamp(V3.dot(p,q),-1,1))/RAD; return Math.exp(-((an(b.a,T.a)/22)**2+(an(b.l,T.l)/30)**2+(V3.len(V3.sub(b.o,T.o))/4)**2)); },
+ calCm(){ const c=this.cal; return c?Math.hypot(c[2]-c[0],c[3]-c[1])/this.ppc:0; },
+ calNear(v,tol){ return !!(this.cal&&v&&!drag&&this.m.mode==='b'&&Math.abs(this.calCm()-v)<tol); },
+ /* how much of the picture shows each named structure, read a few times a second */
+ sees(re,min=60){ const t=performance.now(); if(!this.seen||t-this.seen.t>350||this.seen.k!==this.key){ const o=this.eng.ids(),W=this.eng.W,H=this.eng.H,c={}; for(let y=2;y<H;y+=4)for(let x=2;x<W;x+=4){ const n=nameOf(Math.round(o[(y*W+x)*4+1])); if(n) c[n]=(c[n]||0)+1; } this.seen={t,k:this.key,c,n:W*H/16}; } let s=0; for(const k in this.seen.c) if(re.test(k)) s+=this.seen.c[k]; return s/this.seen.n*7168>min; },
+ lineOnLung(){ return [1.6,2.2,2.8,3.4,4,5].some(d=>this.eng.probe(this.m.mline,d/this.depth).reflector===10); }
+});
+
+/* ---------- needle and wire ---------- */
+const nset={ang:45,stand:1.5,off:0,aim:0};
+const newStats=()=>({t:performance.now(),redir:0,peak:0,art:0,post:0,lung:0,nerve:0,bone:0,adv:0,vis:0});
+function placeNeedle(){ // before the skin is broken the needle rides with the probe
+  const b=sim.basis,half=sim.sc.half,a=nset.ang*RAD,s=nset.aim*RAD; let base,fwd;
+  if(mod.plane==='in'){ base=V3.add(V3.add(b.o,b.l0,-(half+nset.stand)),b.e0,nset.off); fwd=V3.add(V3.mul(b.l0,Math.cos(s)),b.e0,Math.sin(s)); }
+  else { base=V3.add(V3.add(b.o,b.e0,-nset.stand),b.l0,nset.off); fwd=V3.add(V3.mul(b.e0,Math.cos(s)),b.l0,Math.sin(s)); }
+  const n=sim.needle; if(!n||n.len<.05) sim.needle={entry:[base[0],base[1],0],len:n?n.len:0,fwd,in:{},ev:{}}; 
+  const N=sim.needle; if(N.len>=.05&&mod.plane) { const f0=N.fwd0||(N.fwd0=N.fwd),aim0=N.aim0??(N.aim0=nset.aim),r=(nset.aim-aim0)*RAD*(mod.plane==='in'?1:-1); N.fwd=[f0[0]*Math.cos(r)-f0[1]*Math.sin(r),f0[0]*Math.sin(r)+f0[1]*Math.cos(r),0]; } else { N.fwd0=null; N.aim0=undefined; }
+  N.dir=V3.norm([N.fwd[0]*Math.cos(a),N.fwd[1]*Math.cos(a),Math.sin(a)]); N.tip=V3.add(N.entry,N.dir,N.len);
+}
+const tipSeen=q=>Math.abs(q.el)<.2&&q.in;
+/* what the tip meets at p; true when bone or cartilage stops it. side: the needle is being swung, not pushed */
+function touch(n,p,side){ const S=sim.stats,nz=squash(sim.key,sim.press,p[2]),sol=sim.sc.solid&&sim.sc.solid([p[0],p[1],nz]),q=sim.project(p);
+  if(sol==='lung'){ if(!n.ev.lung){n.ev.lung=1;S.lung++;toast('The tip has crossed the pleura. In a patient this can cause a pneumothorax. Withdraw.',1)} }
+  else if(sol){ if(!n.ev.bone){n.ev.bone=1;S.bone++;toast('The needle has hit '+(sol==='trachea'?'the windpipe':sol==='bone'?'bone':'the '+sol)+'. Withdraw and change direction.',1)} return true; }
+  for(const e of mod.nerves||[]) if(Math.hypot(p[0]-e[0],nz-e[1])<e[2]&&!n.ev['n'+e[0]]){ n.ev['n'+e[0]]=1; S.nerve++; toast('The tip is touching a nerve. The patient reports a shooting pain. Withdraw.',1); }
+  for(const v of sim.vs){ const D=vesselDist(v,p),lim=Math.min(v.art?.1:.13,v.rz*.45),st=n.in[v.i],T=sim.targetV();
+    if(!st&&D<-lim*.85){ n.in[v.i]='in'; if(v.name!==T.name&&v.art){ S.art++; toast('Artery punctured: '+v.name.toLowerCase()+'. Withdraw and hold pressure.',1) } }
+    if(n.in[v.i]==='in'&&D<0&&tipSeen(q)&&v.name===T.name) S.entry=true;
+    if(st==='in'&&D>.03){ if(side){ n.in[v.i]=''; if(v.name===T.name) toast('The tip has slipped out of the vessel.',1); } else { n.in[v.i]='through'; if(v.name===T.name){S.post++;toast('You have gone through the back wall. Withdraw slowly until blood returns.',1)} } } }
+  return false; }
+/* change the angle to the skin and the aim; once the needle is in, the tip sweeps through the tissue on the way */
+function aimNeedle(ang,aim){ const n=sim.needle; if(!n||sim.wire) return; const A0=nset.ang,B0=nset.aim,A=clamp(ang,10,80),B=clamp(aim,-25,25),set=t=>{ nset.ang=A0+(A-A0)*t; nset.aim=B0+(B-B0)*t; placeNeedle(); };
+  if(n.len<.05){ set(1); refresh(); return; }
+  const S=sim.stats,inT=sim.tipIn?.target,way=n.len*Math.hypot(A-A0,B-B0)*RAD,k=Math.max(1,Math.ceil(way/.02)); let i=1,p0=n.tip; for(;i<=k;i++){ set(i/k); if(touch(n,n.tip,true)){ set((i-1)/k); break; } }
+  n.sw=(n.sw||0)+Math.hypot(...V3.sub(n.tip,p0)); if(n.sw>.3&&!n.swept&&!inT){ n.swept=true; S.redir++; toast('The tip is cutting sideways through tissue. Withdraw to just under the skin before you change direction.',1); }
+  refresh(); }
+/* point the needle along a scene direction */
+function pointNeedle(a){ const n=sim.needle,h=Math.hypot(a[0],a[1]),w=mod.plane==='in'?1:-1,f=Math.atan2(n.fwd[1],n.fwd[0])-w*nset.aim*RAD; let s=wrapA((Math.atan2(a[1],a[0])-f)/RAD),ang=Math.atan2(a[2],h)/RAD; if(Math.abs(s)>90){ ang=80; s=nset.aim; } else if(h<.12) s=nset.aim; aimNeedle(ang,w*s); }
+/* put the entry point at a spot on the skin; it stays on the needle's side of the probe */
+function enterAt(x,y){ const b=sim.basis,d=[x-b.o[0],y-b.o[1],0],L=V3.dot(d,b.l0),E=V3.dot(d,b.e0),inn=mod.plane==='in'; nset.stand=clamp(inn?-L-sim.sc.half:-E,+$('stand').min,+$('stand').max); nset.off=clamp(inn?E:L,-sim.sc.half,sim.sc.half); placeNeedle(); refresh(); }
+function moveNeedle(to){ const n=sim.needle,S=sim.stats; if(!n||sim.wire) return; to=clamp(to,0,mod.max); const d=to-n.len;
+  if(d<0){ if(S.peak-to>.3) n.back=true; n.len=to; if(to<.05){n.in={};n.ev={}} placeNeedle(); refresh(); return; }
+  if(n.back&&d>0){ S.redir++; n.back=false; S.peak=n.len; }
+  n.sw=0; n.swept=false;
+  for(let l=n.len;l<to;){ l=Math.min(to,l+.012); const p=V3.add(n.entry,n.dir,l); if(touch(n,p)){ n.len=l-.02; break; } n.len=l; const q=sim.project(p); S.adv+=.012; if(tipSeen(q)) S.vis+=.012; }
+  S.peak=Math.max(S.peak,n.len); placeNeedle(); refresh(); }
+function needleState(){ sim.tent=null; sim.tipIn=null; const n=sim.needle; if(!n||n.len<.05) return; const p=n.tip; let best=0;
+  for(const v of sim.vs){ const D=vesselDist(v,p); if(D<0){ if(n.in[v.i]) sim.tipIn=v; else if(-D>best){ best=-D; sim.tent={p,a:Math.min(-D+.02,.16),d:n.dir}; } } }
+  if(sim.tipIn){ const T=sim.targetV(); sim.tipIn={...sim.tipIn,target:sim.tipIn.name===T.name}; } }
+function threadWire(){ const v=sim.tipIn,n=sim.needle; if(!v){ toast('No blood return. Get the tip into the vessel first.',1); return; } const s=v.art?-1:1,k=sim.key==='radial'?.4:1,t0=V3.dot(V3.sub(n.tip,v.a),v.d);
+  if(v.target&&tipSeen(sim.project(n.tip))) sim.stats.entry=true;
+  sim.wire=new Float32Array([n.entry,n.tip,...[.8,2.4,4.5,8].map(d=>vesselPoint(v,t0+s*d*k))].flat()); sim.wireT=calm.matches?1:0; sim.wireV=v; toast('Wire advanced without resistance.'); refresh(); }
+function wireSeen(){ if(!sim.wire) return false; const P=[]; for(let i=1;i<6;i++) P.push([...sim.wire.slice(i*3,i*3+3)]); for(let i=0;i<4;i++) for(let f=i?0:.4;f<=1;f+=.1){ const q=sim.project(V3.add(V3.mul(P[i],1-f),P[i+1],f)); if(q.in&&Math.abs(q.el)<.09) return true; } return false; }
+function confirmWire(){ if(!wireSeen()){ toast('The wire inside the vessel is not in this image. Slide the probe along the vessel to find it.',1); return; }
+  if(!sim.wireV.target){ sim.stats.wrong=1; toast(`Look again. This wire is in the ${sim.wireV.name.toLowerCase()}. Do not dilate. Remove it and hold pressure.`,1); sim.wire=null; moveNeedle(0); return; }
+  sim.confirmed=true; const S=sim.stats,vis=S.adv?S.vis/S.adv:0,clean=!S.redir&&!S.art&&!S.post&&!S.lung&&!S.nerve&&!S.bone&&!S.wrong&&S.entry&&!sim.pt?.clot; saved.streak[mod.id]=clean?(saved.streak[mod.id]||0)+1:0; store.set(saved);
+  const secs=Math.round((performance.now()-S.t)/1000); record({pt:sim.pt?.key||'average',clean:clean?1:0,s:secs,redir:S.redir,art:S.art,post:S.post,lung:S.lung,nerve:S.nerve,vis:Math.round(vis*100)});
+  report={clean,note:sim.pt&&sim.pt.note,rows:[['Time',secs+' s'],...(sim.pt?.clot?[['Clot in the vein noticed','No',1]]:[]),['Needle redirections',S.redir,S.redir],['Tip seen inside the vessel before the wire',S.entry?'Yes':'No',!S.entry],['Tip in view during the whole advance',Math.round(vis*100)+'%'],['Wrong artery punctures',S.art,S.art],['Back wall punctures',S.post,S.post],...(sim.sc.solid&&(sim.key==='ij'||sim.key==='subclav')?[['Pleura punctures',S.lung,S.lung]]:[]),...(mod.nerves?[['Nerve contacts',S.nerve,S.nerve]]:[])]}; refresh(); }
+function resetNeedle(){ sim.needle=null; sim.wire=null; sim.confirmed=false; sim.stats=newStats(); if(mod.kind==='line'){ Object.assign(nset,{ang:mod.angle,stand:mod.stand,off:0,aim:0}); placeNeedle(); } }
+
+/* ---------- module loading ---------- */
+function load(id,at=0){ mod=MODULES.find(m=>m.id===id)||MODULES[0]; step=at; hover=null; hold=0; report=null; kase=null; answered=null; ready=false; $('wait').hidden=false;
+  P3.reset(...(mod.kind==='line'&&mod.scene!=='subclav'?[mod.scene==='ij'?-34:34,44]:[undefined,undefined,mod.scene])); sim.trauma=TRAUMA.neg; sim.pt=null; sim.ptTarget=mod.target; anon=false; quiz=null; quizBox(); begun=performance.now(); sim.load(mod.scene); G=null; sim.cal=null; sim.measure=false; if(mod.px) sim.pose.x=mod.px; if(mod.pose) Object.assign(sim.pose,mod.pose); if(mod.kind==='basics') { sim.m.gain=-15; sim.depth=8; }
+  if(mod.start){ sim.pose={...VIEWS[mod.start].pose}; sim.pose.x+=1; sim.pose.rot-=25; sim.depth=VIEWS[mod.start].depth; } else if(mod.id==='heart'){ sim.pose.rot-=35; sim.pose.y-=.8; sim.pose.x+=.6; }
+  sim.basis=basisOf(sim.pose,sim.sc.skin); resetNeedle();
+  $('depth').max=sim.sc.maxD; $('depth').min=sim.key==='radial'?1:2; $('len').max=mod.max||7; $('stand').max=mod.scene==='radial'?1.5:4; $('off').min=-(sim.sc.half);$('off').max=sim.sc.half; $('standL').textContent='Probe gap';
+  $('needle').hidden=$('nfine').hidden=mod.kind!=='line'; $('stage').classList.remove('ready'); patients(); lesson(); refresh(); nav(); if(location.hash.slice(1)!==mod.id) history.replaceState(null,'','#'+mod.id); $('lesson').scrollTop=0; }
+const at=()=>MODULES.indexOf(mod);
+function nav(){ $('pickG').textContent=mod.group; $('pickT').textContent=mod.title; $('prevL').disabled=at()<1; $('nextL').disabled=at()>=MODULES.length-1; }
+function picker(){ const g=[...new Set(MODULES.map(m=>m.group))],D=$('info'),n=MODULES.filter(m=>saved.done[m.id]).length;
+  D.className='pickd'; D.innerHTML=`<div class="top"><h2>Choose a lesson</h2><p>${n?`${n} of ${MODULES.length} finished`:'Start with probe basics if ultrasound is new to you.'}</p><button id="shut">Close</button></div><div class="groups">${[g.filter(x=>!/line/.test(x)),...g.filter(x=>/line/.test(x)).map(x=>[x])].map(q=>`<div>${q.map(x=>`<section><h3>${x}</h3>${MODULES.filter(m=>m.group===x).map(m=>{ const f=saved.done[m.id]?1:Math.min(1,(saved.far?.[m.id]||0)/m.steps.length); return `<button data-go="${m.id}" aria-current="${m===mod?'step':'false'}"><i class="ring${f===1?' full':''}" style="--f:${Math.round(f*100)}%"></i><span>${m.title}<small>${f===1?'Finished':f?`Step ${saved.far[m.id]+1} of ${m.steps.length}`:`${m.steps.length} steps`}${m.kind==='line'&&saved.streak[m.id]?`, ${saved.streak[m.id]} clean in a row`:''}</small></span></button>`; }).join('')}</section>`).join('')}</div>`).join('')}</div>`;
+  D.showModal(); $('shut').onclick=()=>D.close(); }
+/* ---------- patients for the needle lessons ---------- */
+const kinds=()=>Object.keys(PATIENTS).filter(k=>{const p=PATIENTS[k];return p.on.split(' ').includes(mod.scene)&&!(p.vein_only&&isArt())&&!(p.art_only&&!isArt())});
+const isArt=()=>/arter/i.test(mod.group);
+const build=k=>{const p=PATIENTS[k];return k==='average'?null:{...p,key:k,fat:p.fat?.[mod.scene]||0}};
+function seat(p){ if(quiz) endQuiz(); sim.pt=p; sim.ptTarget=mod.target; report=null; step=0; answered=null; sim.load(mod.scene); G=null; if(mod.pose) Object.assign(sim.pose,mod.pose); if(mod.px) sim.pose.x=mod.px; const f=p?.fat||0,k=mod.scene==='radial'?.5:1,r=()=>Math.random()*2-1; sim.depth=Math.min(sim.sc.maxD,Math.ceil((sim.sc.depth+f)*2)/2); if(anon){ sim.pose.x+=r()*.8*k; sim.pose.y+=r()*.6*k; sim.pose.rot+=r()*20; } sim.basis=basisOf(sim.pose,sim.sc.skin); sim.cal=null; resetNeedle(); patients(); lesson(); refresh(); }
+function newPatient(){ const ks=kinds(),k=ks[Math.floor(Math.random()*ks.length)],r=()=>Math.random()*2-1,small=mod.scene==='radial',p={...PATIENTS[k],key:k}; anon=true; p.fat=(p.fat?.[mod.scene]||0)+Math.random()*(small?.06:.35); p.vein=(p.vein||1)*(1+.13*r()); p.art=(p.art||1)*(1+.06*r()); p.shift=r()*(small?.08:.25); seat(p); toast('A new patient. Scan before you choose a path.'); }
+function reject(){ const S=sim.stats; if(sim.pt?.clot){ const s=Math.round((performance.now()-S.t)/1000); record({pt:'clot',clean:1,s}); report={clean:true,title:'Right call',note:sim.pt.note,rows:[['Time',s+' s'],['Clot in the vein noticed','Yes']]}; anon=false; patients(); lesson(); $('lesson').scrollTop=0; } else { S.reject=(S.reject||0)+1; toast(sim.press<.5?'Press down first. Does the vein flatten?':'Look again. This vein is free of clot'+(mod.scene==='subclav'?'. The clavicle and ribs keep it from closing fully.':' and flattens under pressure.'),1); } }
+
+/* ---------- probe guide ---------- */
+function goal(){ const p=sim.pose; if(mod.kind==='line'){ const v=sim.targetV(); if(!v) return null; const long=mod.plane==='in',a=Math.atan2(v.d[1],v.d[0])/RAD,wrap=q=>((q+90)%180+180)%180-90,rot=wrap(long?a:a-90); let t; if(Math.abs(v.d[0])>Math.abs(v.d[1])) t=((mod.pose?.x??0)-v.a[0])/v.d[0]; else t=((sim.sc.pose.y)-v.a[1])/v.d[1]; const q=vesselPoint(v,t); return {x:q[0],y:q[1],rot,tilt:0,rock:0}; }
+  if(mod.kind==='fast'){ const f=FVIEWS[mod.steps[step]?.view]; return f&&f.on===sim.key?f.pose:null; } const w=mod.steps[step]?.view||(mod.kind==='fluid'?'ivc':null); return w?VIEWS[w].pose:null; }
+function guideText(g){ if(!g) return 'No guide for this step. Follow the step text.'; const p=sim.pose,d=Math.hypot(g.x-p.x,g.y-p.y),r=((g.rot-p.rot+180)%360+360)%360-180,t=g.tilt-p.tilt,k=g.rock-p.rock,o=[]; const small=sim.key==='radial'; if(d>(small?.08:sim.key==='heart'?.5:.2)) o.push(`slide ${d.toFixed(1)} cm along the arrow`); if(Math.abs(r)>8) o.push(`turn ${Math.round(Math.abs(r))}° ${r>0?'anticlockwise':'clockwise'}`); if(Math.abs(t)>6) o.push(`set tilt to ${Math.round(g.tilt)}°`); if(Math.abs(k)>6) o.push(`set rock to ${Math.round(g.rock)}°`); if(!o.length) return 'You are on the spot.'; const s=o.join(', '); return s[0].toUpperCase()+s.slice(1)+'.'; }
+function drawGuide(){ const e=$('guideT'); e.hidden=!guide||exam; if(e.hidden) return; const g=goal(),t=guideText(g); if(e.textContent!==t) e.textContent=t; if(!g||!MAP.three) return; const c=map.getContext('2d'),d=devicePixelRatio||1,h=sim.sc.probe==='linear'?sim.sc.half:1.1,w=sim.key==='radial'?.25:.5,C=Math.cos(g.rot*RAD),S=Math.sin(g.rot*RAD),P=(u,v)=>P3.spot(g.x+u*C-v*S,g.y+u*S+v*C);
+  c.save(); c.setTransform(1,0,0,1,0,0); c.lineJoin='round'; for(const[l,s]of[[6,'#06301acc'],[3,'#8fe3b4']]){ c.lineWidth=l*d; c.strokeStyle=s; c.beginPath(); for(const q of[[-h,-w],[0,-w],[h,-w],[h,w],[0,w],[-h,w]]) c.lineTo(...P(...q)); c.closePath(); c.stroke(); const a=P3.spot(sim.pose.x,sim.pose.y),b=P3.spot(g.x,g.y),L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L>16*d){ const x=(b[0]-a[0])/L,y=(b[1]-a[1])/L,n=9*d; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.moveTo(b[0]-x*n-y*n,b[1]-y*n+x*n); c.lineTo(...b); c.lineTo(b[0]-x*n+y*n,b[1]-y*n-x*n); c.stroke(); } } c.restore(); }
+
+/* ---------- name this structure ---------- */
+const PLAIN=new Set([0,1,2,3,4,5,32,34,40,45,100]);
+function visible(F=6){ const o=sim.eng.ids(),W=sim.eng.W,H=sim.eng.H,w=Math.floor(W/F),h=Math.floor(H/F),g=[],by={}; for(let y=0;y<h;y++)for(let x=0;x<w;x++){ const id=Math.round(o[((y*F+F/2)*W+x*F+F/2)*4+1]); g.push(PLAIN.has(id)?'':nameOf(id)); }
+  const R=(x,y)=>{const n=g[y*w+x];let r=0;while(r<54/F&&[[r,0],[-r,0],[0,r],[0,-r],[r,r],[-r,-r],[r,-r],[-r,r]].every(([a,b])=>x+a>=0&&x+a<w&&y+b>=0&&y+b<h&&g[(y+b)*w+x+a]===n))r++;return r};
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){ const n=g[y*w+x]; if(!n) continue; const r=R(x,y),q=by[n]||(by[n]={r:0,c:0}); q.c++; if(r>q.r){q.r=r;q.u=(x*F+F/2+.5)/W;q.v=(y*F+F/2+.5)/H} } return Object.entries(by).filter(([,q])=>q.c>=5&&(q.r>=2||F===2&&q.c>=10)).map(([name,q])=>({name,...q})); }
+const mix2=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function ask(){ const v=visible(),fresh=v.filter(q=>q.name!==quiz?.name),q=mix2(fresh.length?fresh:v)[0],n=quiz?.n||0,ok=quiz?.ok||0; if(!q){ quiz=null; quizBox(); refresh(); toast('Nothing to name here. Move the probe to a clearer view first.',1); return; }
+  sim.m.frozen=true; const others=mix2(v.filter(k=>k.name!==q.name).map(k=>k.name)),pool=mix2(POOL[sim.key]||[]).filter(k=>k!==q.name&&!others.includes(k)); quiz={...q,n,ok,find:n%2===1&&v.length>1,opts:mix2([q.name,...others.concat(pool).slice(0,3)]),pick:null}; sim.m.tint=false; sim.measure=false; quizBox(); refresh(); }
+function mark(name){ quiz.pick=name||'fat or connective tissue'; quiz.n++; const y=quiz.pick===quiz.name; if(y) quiz.ok++; record({quiz:quiz.name,ok:y?1:0}); quizBox(); }
+function quizBox(){ const e=$('quizBox'); e.hidden=!quiz; $('quiz').setAttribute('aria-pressed',!!quiz); if(!quiz) return; const q=quiz,p=q.pick,y=p===q.name; e.innerHTML=`<h2>${q.find?'Click on: '+esc(q.name):'What is in the circle?'}</h2>${q.find?'':`<div class="opts">${q.opts.map(o=>`<button data-name="${esc(o)}" ${p?'disabled':''} class="${p&&o===q.name?'right':p===o?'wrong':''}">${esc(o)}</button>`).join('')}</div>`}${p?`<p class="why">${y?'Correct.':q.find?`That is ${esc(p[0].toLowerCase()+p.slice(1))}. The circle shows the right place.`:`This is ${esc(q.name[0].toLowerCase()+q.name.slice(1))}.`} ${q.ok} of ${q.n} right.</p>`:''}<div class="row" style="margin-top:10px">${p?'<button id="nextq" class="hot">Next structure</button>':''}<button id="endq">Stop</button></div>`; }
+function endQuiz(){ quiz=null; sim.m.frozen=false; quizBox(); refresh(); }
+
+/* ---------- progress ---------- */
+let files=null; window.claude?.use?.('downloads').then(d=>{files=d;$('save').hidden=!d}).catch(()=>{});
+const day=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const keep=async(filename,data)=>{ try{ await files.save({filename,data}); toast('Saved.'); }catch(e){ toast('The file was not saved.',1); } };
+function csv(){ const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},T=Object.fromEntries(MODULES.map(m=>[m.id,m.title])),H=['Name','Date','Lesson','Type','Patient or structure','Result','Seconds','Redirections','Wrong artery','Back wall','Pleura','Nerve','Tip in view %','Test mode']; return [H,...saved.log.map(r=>[saved.name||'',new Date(r.d).toLocaleString(),T[r.id]||r.id,r.quiz?'Naming':r.kase?'Mystery patient':r.done?'Lesson':'Line placement',r.quiz||r.kase||PATIENTS[r.pt]?.name||'',r.quiz||r.kase?(r.ok?'Correct':'Wrong'):r.done?'Finished':r.pt==='clot'&&r.clean?'Vein refused, correct':r.clean?'Clean':'Points to improve',r.s,r.redir,r.art,r.post,r.lung,r.nerve,r.vis,r.test?'Yes':'No'])].map(r=>r.map(q).join(',')).join('\n'); }
+function progress(){ $('info').className=''; const L=saved.log,rows=MODULES.map(m=>{ const a=L.filter(r=>r.id===m.id),p=a.filter(r=>r.clean!=null),k=a.filter(r=>r.kase),q=a.filter(r=>r.quiz),c=(x,f)=>x.length?`${x.filter(f).length} of ${x.length}`:'–'; return [m.title,saved.done[m.id]?'Yes':'No',m.kind==='line'?c(p,r=>r.clean):'–',m.kind==='line'?saved.streak[m.id]||0:'–',c(k,r=>r.ok),c(q,r=>r.ok)]; });
+  $('info').innerHTML=`<h2>Progress</h2><p>Kept only in this browser. Nobody else can see it unless you copy or save it.</p><label>Name for the record <input id="who" maxlength="60" autocomplete="off" value="${esc(saved.name||'')}"></label><div style="overflow-x:auto"><table><tr>${['Lesson','Finished','Clean lines','Clean in a row','Mystery right','Named right'].map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div><div class="row"><button id="copyp" class="hot">Copy record</button>${files?'<button id="savep">Save as spreadsheet file</button>':''}<button id="wipe">Clear record</button><button id="shut">Close</button></div>`;
+  const D=$('info'); if(!D.open) D.showModal(); $('who').oninput=e=>{saved.name=e.target.value;store.set(saved)}; $('shut').onclick=()=>D.close(); $('copyp').onclick=()=>navigator.clipboard.writeText(csv()).then(()=>$('copyp').textContent='Copied',()=>$('copyp').textContent='Copy was blocked'); if(files) $('savep').onclick=()=>keep(`ultrasound-record-${day()}.csv`,new Blob([csv()],{type:'text/csv'}));
+  $('wipe').onclick=e=>{ if(e.target.dataset.sure){ saved.log=[];saved.done={};saved.streak={};store.set(saved);nav();progress(); } else { e.target.dataset.sure=1; e.target.textContent='Press again to clear everything'; } }; }
+const setOf=()=>mod.kind==='fast'?TRAUMA:sim.key==='heart'?HEARTS:sim.key==='lung'?LUNGS:null;
+function patients(){ const S=setOf(),e=$('patients'); e.hidden=!S&&mod.kind!=='line'; $('caseBox').hidden=true; if(e.hidden) return; if(mod.kind==='line'){ const cur=sim.pt?.key||'average'; e.innerHTML=`<label class="patl">Patient <select id="body">${anon?'<option value="">New patient, not described</option>':''}${kinds().map(k=>`<option value="${k}" ${!anon&&k===cur?'selected':''}>${PATIENTS[k].name}</option>`).join('')}</select></label><button id="newpt" class="hot">New patient</button>`; return; } const fast=mod.kind==='fast',cur=fast?sim.trauma:sim.key==='heart'?sim.heart:sim.lung;
+  e.innerHTML=(fast?`<span class="seg wins" role="group" aria-label="Scanning window">${Object.entries(WINDOWS).map(([k,v])=>`<button data-win="${k}" class="${k===sim.key?'on':''}" aria-pressed="${k===sim.key}">${v}</button>`).join('')}</span>`:'')+`<label class="patl">Patient <select id="pat">${kase?'<option>Mystery patient</option>':''}${Object.entries(S).map(([k,v])=>`<option value="${k}" ${!kase&&v===cur?'selected':''}>${v.name}</option>`).join('')}</select></label><button id="mystery" class="hot">Mystery patient</button>`+(sim.key==='heart'&&!fast?`<button id="sniff">Sniff</button><button id="legs" aria-pressed="${sim.legs}">Raise legs</button>`:'')+(mod.kind==='views'||mod.kind==='fluid'||fast?`<label>Jump to view <select id="jump"><option value="">Choose</option>${Object.entries(fast?FVIEWS:VIEWS).map(([k,v])=>`<option value="${k}">${v.short}</option>`).join('')}</select></label>`:'')+(mod.kind==='lung'?`<button data-zone="8.6">Upper front</button><button data-zone="0.2">Lung base</button>`:'');
+  caseBox(); }
+/* another part of the body in the same exam: the patient, the lesson step and the picture settings stay */
+function moveTo(k,v){ sim.m.frozen=false; sim.cal=null; const m=sim.m,keep={tint:m.tint,color:m.color}; if(k!==sim.key){ sim.load(k); Object.assign(sim.m,keep); G=null; sim.cal=null; P3.reset(undefined,undefined,k); $('depth').max=sim.sc.maxD; ready=false; $('wait').hidden=false; $('stage').classList.remove('ready'); if(k==='heart'){ sim.pose={...VIEWS.sub.pose}; sim.pose.rot-=25; sim.depth=VIEWS.sub.depth; } if(v){ sim.pose={...v.pose}; } sim.basis=basisOf(sim.pose,sim.sc.skin); resetNeedle(); patients(); } else if(v) glide(v.pose,900); if(v) sim.depth=v.depth; sim.eng.fresh=true; refresh(); }
+function setPatient(k){ if(quiz) endQuiz(); sim.m.frozen=false; sim.eng.fresh=true; sim.beatA=null; sim.vtis=[]; const S=setOf(); if(mod.kind==='fast'){ sim.trauma=S[k]; sim.heart=HEARTS[S[k].heart||'normal']; sim.lung=LUNGS[S[k].lung||'normal']; sim.vti=null; sim.spec=[]; } else if(sim.key==='heart'){sim.heart=S[k];sim.vti=null;sim.spec=[]}else sim.lung=S[k]; sim.cal=null; sim.legs=false; sim.ph.plr=0; sim.eng.clearM(); }
+function mystery(){ const c=CASES[mod.id],ks=Object.keys(c.opts).filter(k=>k!==kase?.k),k=ks[Math.floor(Math.random()*ks.length)],o=Object.keys(c.opts).sort(()=>Math.random()-.5); setPatient(k); kase={k,o,pick:null}; sim.m.tint=false; patients(); refresh(); $('caseBox').scrollIntoView({block:'nearest'}); }
+function caseBox(){ const e=$('caseBox'); e.hidden=!kase; if(!kase) return; const c=CASES[mod.id],p=kase.pick; e.innerHTML=`<h2>${c.q}</h2><p>Scan first, then choose. Look at every view you need.</p><div class="opts">${kase.o.map(k=>`<button data-case="${k}" ${p?'disabled':''} class="${p&&k===kase.k?'right':p===k?'wrong':''}">${esc(c.opts[k])}</button>`).join('')}</div>${p?`<p class="why">${p===kase.k?'Correct. ':'Not this one. '}${esc(c.set[kase.k].name)}: ${esc(c.why[kase.k])}</p>`:''}`; }
+function lesson(){ const s=mod.steps,all=step>=s.length; const N=s.length,mv=lesson.mv; lesson.mv=false; let h=`<h2>${mod.title}</h2><div class="prog" role="img" aria-label="${Math.min(step,N)} of ${N} steps done">${s.map((q,i)=>`<i class="${i<step?'done':i===step?'now':''}${mv&&i===step-1?' fresh':''}"></i>`).join('')}</div>${step?`<details class="leadd"><summary>About this lesson</summary><p>${mod.lead}</p></details>`:`<p class="lead">${mod.lead}</p>`}`; $('nowbar').innerHTML=all?'<b>Lesson finished</b>':`<small>Step ${step+1} of ${N}</small><b>${s[step].q?'Question':s[step].t}</b>`;
+  if(report) h+=`<div class="report"><b>${report.title||(report.clean?'Clean first pass':'Line placed, with points to improve')}</b><dl>${report.rows.map(r=>`<dt>${r[0]}</dt><dd class="${r[2]?'bad':''}">${r[1]}</dd>`).join('')}</dl>${report.note?`<p>${esc(report.note)}</p>`:''}${report.title?'':`<p>Clean passes in a row: ${saved.streak[mod.id]||0}. Aim for five, the number the Society of Hospital Medicine suggests in simulation.</p>`}<div class="row"><button id="newpt2" class="hot">New patient</button><button id="again">Same patient, new position</button></div></div>`;
+  if(mod.kind==='views'&&!exam) h+=`<div>View match <output id="vm"></output><div class="meter"><i id="vmi"></i></div></div>`;
+  h+=`<ol class="steps">${s.map((q,i)=>{ const c=(i<step?'done':i===step?'now':'')+(mv&&i===step-1?' fresh':mv&&i===step?' enter':''); if(!q.q) return `<li class="${c}">${q.t}${i===step?`<small>${q.tip}</small>`:''}</li>`; return `<li class="${c}">${i<=step?q.q:'Question'}${i===step?`<div class="opts">${q.opts.map((o,j)=>`<button data-ans="${j}" ${answered!=null?'disabled':''} class="${answered!=null&&j===q.a?'right':answered===j?'wrong':''}">${o}</button>`).join('')}</div>${answered!=null?`<p class="why">${q.why}</p><button id="next" class="hot">Continue</button>`:''}`:''}</li>`; }).join('')}</ol>`;
+  if(all) h+=`<div class="report"><b>Module complete</b><p>${CASES[mod.id]?'Now try a mystery patient.':'Repeat it, or choose another module.'}</p>${CASES[mod.id]?'<button id="mystery2" class="hot">Mystery patient</button> ':''}<button id="restart">Start again</button></div>`;
+  else h+=`<div class="row"><button id="skip" class="quiet">Skip this step</button></div>`;
+  if(!exam) h+=`<h3>What to know</h3><ul>${mod.know.map(x=>`<li>${x}</li>`).join('')}</ul><h3>What goes wrong</h3><ul>${mod.pit.map(x=>`<li>${x}</li>`).join('')}</ul>`; $('lesson').innerHTML=h; }
+function advance(quiet){ const s=mod.steps[step]; step++; hold=0; answered=null; lesson.mv=!quiet; saved.far={...saved.far,[mod.id]:Math.max(saved.far?.[mod.id]||0,step)}; store.set(saved); if(!quiet&&s&&!s.q) toast('Step done'); if(step>=mod.steps.length&&!quiet){saved.done[mod.id]=1;if(mod.kind!=='line')record({done:1,s:Math.round((performance.now()-begun)/1000)});store.set(saved);nav()} sim.cal=null; lesson(); }
+
+/* ---------- controls ---------- */
+const out=(id,v,t)=>{const i=$(id);if(document.activeElement!==i||+i.value!==v)i.value=v;$(id+'O').textContent=t};
+function refresh(){ if(!sim.sc) return; const p=sim.pose,m=sim.m; out('gain',m.gain,(m.gain>0?'+':'')+m.gain+' dB'); out('depth',sim.depth,cm(sim.depth)); out('freq',sim.freq,sim.freq+' MHz'); out('rot',Math.round(p.rot),Math.round(p.rot)+'°'); out('tilt',Math.round(p.tilt),Math.round(p.tilt)+'°'); out('rock',Math.round(p.rock),Math.round(p.rock)+'°'); out('press',sim.press,sim.press<.1?'Light':sim.press<.6?'Moderate':'Firm');
+  for(const[i,v]of[['freeze',m.frozen],['color',m.color],['measure',sim.measure],['tint',m.tint]])$(i).setAttribute('aria-pressed',!!v); document.querySelectorAll('[data-mode]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.mode===m.mode); b.disabled=!!quiz});
+  for(const id of ['gain','depth','freq']) $(id).disabled=m.frozen;
+  $('freeze').disabled=!!quiz||!ready;
+  if(!m.frozen||!m.tint||sim.measure||m.mode!=='b'){
+    labelFrame.frame=null;
+    ov.setAttribute('aria-label',m.frozen?'Frozen ultrasound image':'Live ultrasound image');
+  }
+  $('quiz').disabled=!ready||!!(kase&&!kase.pick);
+  $('tint').disabled=exam||!!(kase&&!kase.pick)||!!quiz; $('exam').setAttribute('aria-pressed',exam); $('guide').setAttribute('aria-pressed',guide); $('guide').hidden=!['line','views','fluid','fast'].includes(mod.kind); if($('legs'))$('legs').setAttribute('aria-pressed',sim.legs);
+  if(mod.kind==='line'){ const n=sim.needle,inn=n&&n.len>=.05; out('ang',nset.ang,Math.round(nset.ang)+'°'); out('stand',nset.stand,cm(nset.stand,2)); out('off',nset.off,cm(nset.off,2)); out('aim',nset.aim,Math.round(nset.aim)+'°'); out('len',n?n.len:0,cm(n?n.len:0)); $('stand').disabled=$('off').disabled=inn; for(const i of['ang','aim','len','back1','fwd1','out'])$(i).disabled=!!sim.wire; 
+   $('predict').textContent=mod.plane==='in'?`At this angle the tip is ${cm(Math.sin(nset.ang*RAD)*3)} deep after 3 cm of needle.`:`With the probe upright, the needle meets the beam about ${cm(nset.stand*Math.tan(nset.ang*RAD))} deep.`; $('predict').hidden=!!sim.wire; $('wire').hidden=!!sim.wire; $('confirm').hidden=!sim.wire||sim.confirmed; $('reject').hidden=isArt()||!!sim.wire||!!report; } }
+const calm=matchMedia('(prefers-reduced-motion: reduce)'); let G=null;
+/* move the probe to a pose as a hand would, so the picture sweeps there instead of jumping */
+function glide(to,ms=650){ const p=sim.pose,t={...(G?G.to:p),...to}; if(calm.matches){ Object.assign(p,t); G=null; refresh(); return; } G={from:{...p},to:t,dr:((t.rot-p.rot+180)%360+360)%360-180,t0:performance.now(),ms}; }
+function gliding(now){ if(!G) return; const x=Math.min(1,Math.max(0,(now-G.t0)/G.ms)),e=x<.5?4*x**3:1-(-2*x+2)**3/2,p=sim.pose; for(const k of['x','y','tilt','rock']) p[k]=G.from[k]+(G.to[k]-G.from[k])*e; p.rot=G.from.rot+G.dr*e; if(x>=1){ p.rot=((G.to.rot+180)%360+360)%360-180; G=null; } refresh(); }
+const setPose=(k,v)=>{ G=null; const r=sim.sc.range,p=sim.pose; if(k==='x')v=clamp(v,r[0],r[1]); if(k==='y')v=clamp(v,r[2],r[3]); if(k==='rot'){v=((v+180)%360+360)%360-180} if(k==='tilt')v=clamp(v,-60,60); if(k==='rock')v=clamp(v,-45,45); p[k]=v; if(!sim.m.frozen)sim.cal=null; };
+for(const k of['rot','tilt','rock']) $(k).oninput=e=>{setPose(k,+e.target.value);refresh()};
+$('press').oninput=e=>{sim.press=+e.target.value;refresh()}; $('gain').oninput=e=>{sim.m.gain=+e.target.value;refresh()}; $('depth').oninput=e=>{sim.depth=+e.target.value;sim.cal=null;sim.eng.clearM();sim.eng.fresh=true;refresh()}; $('freq').oninput=e=>{sim.freq=+e.target.value;refresh()};
+for(const k of['stand','off']) $(k).oninput=e=>{nset[k]=+e.target.value;placeNeedle();refresh()}; $('ang').oninput=e=>aimNeedle(+e.target.value,nset.aim); $('aim').oninput=e=>aimNeedle(nset.ang,+e.target.value);
+$('len').oninput=e=>moveNeedle(+e.target.value); $('fwd1').onclick=()=>moveNeedle((sim.needle?.len||0)+.2); $('back1').onclick=()=>moveNeedle((sim.needle?.len||0)-.2); $('out').onclick=()=>moveNeedle(0); $('wire').onclick=threadWire; $('confirm').onclick=confirmWire;
+$('freeze').onclick=()=>{sim.m.frozen=!sim.m.frozen;hover=null;if(!sim.m.frozen)sim.cal=null;refresh()}; $('color').onclick=()=>{sim.m.color=!sim.m.color;refresh()}; $('tint').onclick=()=>{sim.m.tint=!sim.m.tint;hover=null;refresh();if(sim.m.tint&&!sim.m.frozen)toast('Tap to identify tissue. Freeze in B-mode for labels.')}; $('measure').onclick=()=>{sim.measure=!sim.measure;if(!sim.measure)sim.cal=null;else toast('Drag on the image to measure.');refresh()};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{sim.m.mode=b.dataset.mode;sim.m.frozen=false;sim.cal=null;sim.spec=[];sim.vti=null;sim.beatA=null;sim.vtis=[];sim.eng.clearM();if(sim.m.mode!=='b')toast(sim.m.mode==='m'?'Drag the dotted line on the image.':'Drag the gate into the blood flow.');refresh()});
+$('guide').onclick=()=>{guide=!guide;refresh()}; $('quiz').onclick=()=>quiz?endQuiz():sim.m.mode==='b'?ask():toast('Switch to B-mode first.'); $('save').onclick=()=>{snap=true}; $('prog').onclick=progress; $('reject').onclick=reject;
+$('exam').onclick=()=>{ exam=!exam; document.body.classList.toggle('exam',exam); if(exam){sim.m.tint=false;guide=false} load(mod.id); toast(exam?'Test mode. Hints, labels and the guide are off.':'Test mode off.'); };
+$('turn').onclick=()=>P3.view(); $('reset').onclick=()=>{sim.press=0;glide({...sim.sc.pose,...mod.pose,...(mod.px?{x:mod.px}:{})})}; $('flip').onclick=()=>glide({rot:(G?G.to.rot:sim.pose.rot)+90},450);
+$('pick').onclick=picker; $('prevL').onclick=()=>load(MODULES[at()-1].id); $('nextL').onclick=()=>load(MODULES[at()+1].id); $('info').onclick=e=>{if(e.target===$('info'))$('info').close()}; $('nowbar').onclick=()=>$('lesson').scrollIntoView({behavior:calm.matches?'auto':'smooth'}); $('fine').open=saved.fine!==false; $('fine').ontoggle=()=>{saved.fine=$('fine').open;store.set(saved)}; addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==mod.id&&MODULES.some(m=>m.id===h))load(h)});
+const HOW=`<h2>How to use the trainer</h2><h3>Reading the image</h3><p>Choose Anatomy to see structures in colour. The colours identify tissues. Use Colour to show flow direction. Tap or point to name a structure. Freeze the B-mode image for labels. Press Freeze again to resume scanning and adjust gain, depth or frequency.</p><h3>Holding the probe</h3><p>Drag the tail to fan and rock. Drag the middle to slide. Drag the round arrow, or scroll over the probe, to turn. Drag the double arrow toward the skin to press. Right-click, double-click or press and hold the probe for quick controls. Drag the background to look around.</p><h3>Holding the needle</h3><p>Drag the end of the syringe to aim the needle. Drag the middle of the syringe along the needle, or scroll over it, to advance or withdraw. Before the needle is in, drag its shaft to move the entry point. Right-click, double-click or press and hold the syringe for quick controls.</p><h3>Keyboard</h3><p>Select the body map or the image first. Arrows slide, Q and E rotate, W and S tilt, A and D rock, space presses. Hold Shift for larger steps.</p><p>In the needle lessons, I and K make the needle steeper or flatter, J and L aim it left or right, O advances and U withdraws.</p>`;
+$('about').onclick=()=>{$('info').className='';$('info').innerHTML=HOW+`<h2>Sources and points to check</h2><p>A clinician should check these points before new staff use this tool.</p><dl>${REVIEW.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl><h3>Sources used</h3><ul>${SOURCES.map(s=>`<li><a href="${s[1]}">${s[0]}</a></li>`).join('')}</ul><button id="shut">Close</button>`;$('info').showModal();$('shut').onclick=()=>$('info').close()};
+document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset; if(d.go){ $('info').close(); load(d.go); } else if(d.ans!=null){answered=+d.ans;lesson()} else if(b.id==='next') advance(); else if(b.id==='skip') advance(true); else if(b.id==='restart') load(mod.id); else if(b.id==='mystery'||b.id==='mystery2') mystery(); else if(b.id==='newpt'||b.id==='newpt2') newPatient(); else if(d.name!=null&&quiz) mark(d.name); else if(b.id==='nextq') ask(); else if(b.id==='endq') endQuiz(); else if(d.case){kase.pick=d.case;record({kase:CASES[mod.id].opts[kase.k],ok:d.case===kase.k?1:0});caseBox();refresh()}
+  else if(b.id==='sniff'){sim.ph.sn=1;toast('The patient sniffs.')} else if(b.id==='legs'){sim.legs=!sim.legs;toast(sim.legs?'Legs raised. Watch for about 6 seconds.':'Legs down.');refresh()} else if(d.win){ if(quiz) endQuiz(); if(d.win!==sim.key) moveTo(d.win); } else if(d.zone){if(quiz) endQuiz();sim.m.frozen=false;sim.cal=null;glide({...sim.sc.pose,x:+d.zone>5?2.4:-3,y:+d.zone},900);sim.depth=+d.zone<3?15:10;sim.eng.clearM();sim.eng.fresh=true;refresh()}
+  else if(b.id==='again'){ report=null; step=0; G=null; const r=()=>Math.random()*2-1,q={...sim.sc.pose,...mod.pose}; sim.load(mod.scene); const k=mod.scene==='radial'?.5:1; Object.assign(sim.pose,{x:q.x+r()*.9*k,y:q.y+r()*.8*k,rot:q.rot+r()*20}); sim.basis=basisOf(sim.pose,sim.sc.skin); sim.cal=null; resetNeedle(); lesson(); refresh(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='body'&&e.target.value){ anon=false; seat(build(e.target.value)); const n=e.target.value!=='average'&&!sim.pt?.clot&&sim.pt?.note; if(n&&!exam) toast(n); } if(e.target.id==='pat'){ if(setOf()[e.target.value]){kase=null;setPatient(e.target.value);patients();refresh()} } if(e.target.id==='jump'&&e.target.value&&mod.kind==='fast'){ const v=FVIEWS[e.target.value]; e.target.value=''; if(quiz) endQuiz(); moveTo(v.on,v); } else if(e.target.id==='jump'&&e.target.value){if(quiz) endQuiz();sim.m.frozen=false;const v=VIEWS[e.target.value];glide(v.pose,900);sim.depth=v.depth;sim.eng.fresh=true;sim.cal=null;e.target.value='';refresh()} });
+const keys={ArrowLeft:['x',-.1],ArrowRight:['x',.1],ArrowUp:['y',.1],ArrowDown:['y',-.1],q:['rot',2],e:['rot',-2],w:['tilt',1],s:['tilt',-1],a:['rock',-1],d:['rock',1]};
+/* which sign of the aim is to the operator's right */
+const right=()=>mod.plane==='in'?-1:1;
+const nkeys={i:f=>aimNeedle(nset.ang+f,nset.aim),k:f=>aimNeedle(nset.ang-f,nset.aim),j:f=>aimNeedle(nset.ang,nset.aim-f*right()),l:f=>aimNeedle(nset.ang,nset.aim+f*right()),o:f=>moveNeedle(sim.needle.len+.05*f),u:f=>moveNeedle(sim.needle.len-.05*f)};
+for(const c of[map,ov]){ c.addEventListener('keydown',e=>{ if(e.ctrlKey||e.metaKey||e.altKey) return; if(e.key===' '){sim.press=.8;refresh();e.preventDefault();return} const nk=mod.kind==='line'&&sim.needle&&!sim.wire&&nkeys[e.key.toLowerCase()]; if(nk){ e.preventDefault(); nk(e.shiftKey?5:1); return; } const k=keys[e.key.length===1?e.key.toLowerCase():e.key]; if(!k) return; e.preventDefault(); const f=(e.shiftKey?5:1)*(k[0].length===1?(sim.key==='heart'?3:sim.key==='radial'?.4:1):1); setPose(k[0],sim.pose[k[0]]+k[1]*f); refresh(); }); c.addEventListener('keyup',e=>{if(e.key===' '){sim.press=0;refresh()}}); }
+/* The 3D probe is held like a real one: tail to fan and rock, middle to slide, ring to turn, side grip to press. The background turns the view. */
+MAP.grips=true; MAP.hint=()=>!saved.held&&!calm.matches; MAP.calm=calm; const px=e=>{const r=map.getBoundingClientRect();return[(e.clientX-r.left)*map.width/r.width,(e.clientY-r.top)*map.height/r.height]},mp=e=>MAP.toWorld(...px(e)),dpr=()=>map.width/map.clientWidth,wrapA=a=>((a+180)%360+360)%360-180;
+const SAY={tail:'Drag to fan and rock',body:'Drag to slide',turn:'Drag to turn',press:'Drag toward the skin to press',needle:'Drag along the needle to advance or withdraw',naim:'Drag to aim the needle',nslide:'Drag to move the entry point',view:'Drag to look around'},ptrs=new Map(); let lp=0;
+const partAt=(e,q=px(e))=>MAP.three?P3.hit(...q,(e.pointerType==='touch'?12:3)*dpr())||'view':'body',tip=(k,v)=>{ const e=$('grip'),t=k?(v||SAY[k]):''; if(e.textContent!==t) e.textContent=t; };
+/* set tilt and rock so the beam runs along a; the turn about the skin stays as it is */
+const lay=a=>{ const b=sim.basis,n=V3.dot(a,b.n); setPose('rock',Math.asin(clamp(V3.dot(a,b.l0),-1,1))/RAD); setPose('tilt',Math.atan2(V3.dot(a,b.e0),Math.max(n,.02))/RAD); };
+const onNeedle=k=>k==='needle'||k==='naim'||k==='nslide',aimSay=()=>`Angle ${Math.round(nset.ang)}°, aim ${Math.abs(Math.round(nset.aim))}°${Math.round(nset.aim)?nset.aim*right()>0?' right':' left':''}`,entrySay=()=>`Probe gap ${cm(nset.stand,2)}, side ${cm(nset.off,2)}`;
+const angles=()=>`Tilt ${Math.round(sim.pose.tilt)}°, rock ${Math.round(sim.pose.rock)}°`;
+map.onpointerdown=e=>{ if(!sim.basis) return; G=null; if(!saved.held){ saved.held=1; store.set(saved); } closeMenu(); map.setPointerCapture(e.pointerId); const q=px(e),w=mp(e),p=sim.pose; ptrs.set(e.pointerId,q); clearTimeout(lp);
+  if(ptrs.size===2&&MAP.three){ if(drag?.k==='press') sim.press=drag.p0; const[a,b]=[...ptrs.values()]; P3.hold(true); drag={k:'two',a:Math.atan2(b[1]-a[1],b[0]-a[0]),rot:p.rot}; MAP.on='turn'; return; }
+  if(ptrs.size>2) return; let k=partAt(e,q); if(k==='tail'&&(e.shiftKey||e.button===2)) k='twist'; if(e.button===2&&k!=='twist') return;
+  P3.hold(true); drag={k:k==='body'?'move':k,q,dx:p.x-w[0],dy:p.y-w[1],rot:p.rot,p0:sim.press,id:e.pointerId}; if(k==='tail') drag.o=[MAP.tail[0]-q[0],MAP.tail[1]-q[1]]; if(k==='naim'){ const n=P3.grip.n; drag.o=n.aim?[n.aim[0]-q[0],n.aim[1]-q[1]]:[0,0]; } if(k==='nslide') drag.e=[sim.needle.entry[0]-w[0],sim.needle.entry[1]-w[1]]; if(k==='needle') drag.n={...P3.grip.n,len:sim.needle.len}; if(k==='turn') drag.a=around(q); if(k==='body'&&MAP.three) { const f=P3.foot(sim); drag.f=[f[0]-q[0],f[1]-q[1]]; } MAP.on=k==='twist'?'turn':k; map.style.cursor='grabbing';
+  if(e.pointerType==='touch'&&k!=='view') { const D=drag,open=()=>{ if(drag===D&&!D.far){ end(e); openMenu(e.clientX,e.clientY,onNeedle(k)); } }; lp=setTimeout(()=>{lp=setTimeout(()=>{lp=setTimeout(open,40)},40)},560); } };
+map.onpointermove=e=>{ const q=px(e); if(!drag||!drag.k){ if(e.pointerType!=='touch'&&MAP.three){ const k=partAt(e,q); MAP.on=k; map.style.cursor=k==='view'?'move':'grab'; tip(k); } return; } if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,q); const k=drag.k,D=dpr();
+  if(k==='two'){ if(ptrs.size<2) return; const[a,b]=[...ptrs.values()]; setPose('rot',drag.rot-(Math.atan2(b[1]-a[1],b[0]-a[0])-drag.a)/RAD); tip('turn',`Turn ${Math.round(sim.pose.rot)}°`); refresh(); return; }
+  if(!drag.far){ if(Math.hypot(q[0]-drag.q[0],q[1]-drag.q[1])<3*D) return; drag.far=true; clearTimeout(lp); } drag.to=q;
+  if(!ready) pull(1); };
+/* the held part eases onto the pointer once per drawn frame, which hides hand tremor and whole-pixel steps */
+function pull(f){ if(!drag?.k||!drag.far||drag.k==='two') return; const k=drag.k,D=dpr(),a=drag.at||drag.q,t=drag.to,near=Math.hypot(t[0]-a[0],t[1]-a[1])<.3; if(near&&a[0]===t[0]&&a[1]===t[1]&&!['move','tail','naim'].includes(k)) return; const q=drag.at=near||f>=1?t:[a[0]+(t[0]-a[0])*f,a[1]+(t[1]-a[1])*f];
+  if(k==='view'){ const l=drag.l||drag.q; P3.orbit(-(q[0]-l[0])/D*.45,(q[1]-l[1])/D*.35); drag.l=q; return; }
+  if(k==='tail'){ lay(P3.lean(sim,q[0]+drag.o[0],q[1]+drag.o[1]).map(v=>-v)); tip(k,angles()); }
+  else if(k==='twist'){ setPose('rot',drag.rot+(q[0]-drag.q[0])/D*.6); tip('turn',`Turn ${Math.round(sim.pose.rot)}°`); }
+  else if(k==='turn'){ setPose('rot',drag.rot+wrapA(around(q)-drag.a)); tip(k,`Turn ${Math.round(sim.pose.rot)}°`); }
+  else if(k==='naim'){ if(!sim.needle||sim.wire) return; pointNeedle(P3.swing(sim,q[0]+drag.o[0],q[1]+drag.o[1]).map(v=>-v)); tip(k,aimSay()); return; }
+  else if(k==='nslide'){ const w=MAP.toWorld(...q); enterAt(w[0]+drag.e[0],w[1]+drag.e[1]); tip(k,entrySay()); return; }
+  else if(k==='needle'){ const n=drag.n; if(sim.needle&&!sim.wire) moveNeedle(clamp(n.len+((q[0]-drag.q[0])*n.x+(q[1]-drag.q[1])*n.y)/n.l,0,+$('len').max)); tip(k,`Needle ${cm(sim.needle?.len||0)} in`); }
+  else if(k==='press'){ const g=P3.grip,t=-((q[0]-drag.q[0])*g.dx+(q[1]-drag.q[1])*g.dy)/D; sim.press=clamp(drag.p0+t/55,0,1); tip(k,sim.press<.1?'Light pressure':sim.press<.6?'Moderate pressure':'Firm pressure'); }
+  else if(k==='move'){ if(drag.f){ const[x,y]=P3.slide(sim,q[0]+drag.f[0],q[1]+drag.f[1]); setPose('x',x); setPose('y',y); } else { const w=MAP.toWorld(...q); setPose('x',w[0]+drag.dx); setPose('y',w[1]+drag.dy); } tip('body','Sliding'); } refresh(); }
+const around=q=>{ if(MAP.three) return P3.spin(...q); const w=MAP.toWorld(...q); return Math.atan2(w[1]-sim.pose.y,w[0]-sim.pose.x)/RAD; };
+const end=e=>{ ptrs.delete(e.pointerId); clearTimeout(lp); if(!drag?.k) return; pull(1); if(drag.k==='press'){ sim.press=drag.p0; refresh(); } drag=null; ptrs.clear(); P3.hold(false); MAP.on=null; map.style.cursor=''; tip(null); };
+map.onpointerup=map.onpointercancel=map.onlostpointercapture=end; map.onpointerleave=()=>{ if(!drag){MAP.on=null;tip(null)} };
+map.addEventListener('wheel',e=>{ const k=MAP.three&&!e.ctrlKey&&!drag?partAt(e):'view'; if(k==='view') return; e.preventDefault(); if(onNeedle(k)){ moveNeedle((sim.needle?.len||0)-clamp(e.deltaY||e.deltaX,-40,40)*.0025); tip('needle',`Needle ${cm(sim.needle?.len||0)} in`); return; } setPose('rot',sim.pose.rot+clamp(e.deltaY||e.deltaX,-40,40)*.15); tip('turn',`Turn ${Math.round(sim.pose.rot)}°`); refresh(); },{passive:false});
+/* quick controls on the probe */
+const menu=$('pmenu'),upright=()=>glide({tilt:0,rock:0},450),step1=(id,n)=>{ const i=$(id); if(i.disabled) return; i.value=+i.value+n*(+i.step||1); i.dispatchEvent(new Event('input')); };
+const PM={freeze:()=>$('freeze').click(),color:()=>$('color').click(),tint:()=>$('tint').click(),flip:()=>$('flip').click(),up:upright,'depth-':()=>step1('depth',-1),'depth+':()=>step1('depth',1),'gain-':()=>step1('gain',-2),'gain+':()=>step1('gain',2)};
+const NM={in:'fwd1',back:'back1',out:'out',wire:'wire'}; for(const k in NM) PM['n-'+k]=()=>$(NM[k]).click();
+const gray=()=>{ for(const b of menu.querySelectorAll('[data-pm^=gain],[data-pm^=depth]')) b.disabled=sim.m.frozen; for(const k in NM) menu.querySelector(`[data-pm=n-${k}]`).disabled=$(NM[k]).disabled||$(NM[k]).hidden; };
+function openMenu(x,y,nd=false){ menu.hidden=false; menu.setAttribute('aria-label',nd?'Quick needle controls':'Quick probe controls'); for(const b of menu.children) b.hidden=b.hasAttribute('data-n')!==nd; gray(); for(const k of['freeze','color','tint']){ const b=menu.querySelector(`[data-pm=${k}]`); b.setAttribute('aria-pressed',$(k).getAttribute('aria-pressed')); b.disabled=$(k).disabled; if(k==='tint'&&exam) b.hidden=true; } const r=menu.getBoundingClientRect(); menu.style.left=clamp(x,6,innerWidth-r.width-6)+'px'; menu.style.top=clamp(y,6,innerHeight-r.height-6)+'px'; menu.querySelector('button:not([hidden]):not(:disabled)')?.focus({preventScroll:true}); }
+function closeMenu(){ menu.hidden=true; }
+menu.addEventListener('click',e=>{ const k=e.target.closest('[data-pm]')?.dataset.pm; if(!k) return; PM[k](); if(k==='n-wire'||k==='n-out') closeMenu(); else gray(); if('freeze color tint'.includes(k)) menu.querySelector(`[data-pm=${k}]`).setAttribute('aria-pressed',$(k).getAttribute('aria-pressed')); });
+menu.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeMenu(); map.focus(); } }); document.addEventListener('pointerdown',e=>{ if(!menu.hidden&&!menu.contains(e.target)&&e.target!==map) closeMenu(); });
+map.addEventListener('contextmenu',e=>{ e.preventDefault(); if(drag?.far) return; const r=map.getBoundingClientRect(),key=!e.clientX&&!e.clientY||e.button!==2; const k=key?'':partAt(e); if(k!=='view') openMenu(key?r.left+20:e.clientX,key?r.top+20:e.clientY,onNeedle(k)); });
+map.ondblclick=e=>{ const k=partAt(e); if(k!=='view') openMenu(e.clientX,e.clientY,onNeedle(k)); };
+$('bigger').onclick=()=>{ const b=document.body.classList.toggle('bigmap'); $('bigger').setAttribute('aria-pressed',b); };
+const op=e=>{const r=ov.getBoundingClientRect();return[(e.clientX-r.left)*ov.width/r.width,(e.clientY-r.top)*ov.height/r.height]};
+const gate=q=>{const[u,v]=sim.toUV(...q);sim.m.mline=clamp(u,.02,.98);sim.m.gateD=clamp(v,.05,.98)};
+ov.onpointerdown=e=>{ if(!ready) return; ov.setPointerCapture(e.pointerId); const q=op(e); if(quiz){ if(quiz.find&&!quiz.pick){ const[u,v]=sim.toUV(...q); if(u>0&&u<1&&v>0&&v<1){ let n=''; for(const[a,b]of[[0,0],[.012,0],[-.012,0],[0,.008],[0,-.008]]){ const id=sim.eng.probe(u+a,v+b).id,w=PLAIN.has(id)?'':nameOf(id); if(!n||w===quiz.name) n=w||n; } mark(n); } } return; } if(sim.measure){drag={k2:'cal'};sim.cal=[...q,...q]} else if(sim.m.mode!=='b'&&q[1]<ov.height*.58){drag={k2:'gate'};gate(q)} hover=q; };
+ov.onpointermove=e=>{ const q=op(e); hover=q; if(drag?.k2==='cal'){sim.cal[2]=q[0];sim.cal[3]=q[1]} else if(drag?.k2==='gate') gate(q); };
+ov.onpointerup=()=>drag=null;
+ov.onpointercancel=()=>{drag=null;hover=null};
+ov.onpointerleave=e=>{if(e.pointerType!=='touch'||!sim.m.tint) hover=null};
+
+/* ---------- overlay ---------- */
+// Read the actual tissue buffer once per frozen frame. Keep callouts in the side margins.
+function labelFrame(c,W,H,d,F){
+  if(labelFrame.frame!==sim.eng.f){
+    labelFrame.frame=sim.eng.f;
+    const wanted=new Set([...POOL[sim.key],...sim.vs.map(v=>v.name),'Nerve','Aortic valve','Tricuspid valve','Inferior vena cava','Pericardial effusion','Thrombus','Renal sinus','Papillary muscle','Pleural effusion']);
+    labelFrame.items=visible(2).filter(q=>wanted.has(q.name)||/ rib$/.test(q.name))
+      .sort((a,b)=>b.c-a.c);
+    ov.setAttribute('aria-label','Frozen ultrasound image. '+labelFrame.items.map(q=>q.name).join(', '));
+  }
+  c.save();
+  const small=W<510*d,rows=[],gap=26*d;
+  F(small?12:14); c.textBaseline='middle';
+  for(const q of labelFrame.items){
+    const [x,y]=sim.toPx(q.u,q.v*sim.depth),right=x>W/2;
+    const width=Math.min(c.measureText(q.name).width+12*d,W*.39),left=right?W-width-32*d:8*d;
+    const end=right?left:left+width;
+    let y0;
+    for(const offset of [0,-1,1,-2,2,-3,3]){
+      const test=y+offset*gap;
+      if(test<49*d||test>H-42*d||rows.some(r=>r.right===right&&Math.abs(test-r.y)<gap)) continue;
+      if(!offset&&(right?end-x:x-end)<12*d) continue;
+      y0=test; break;
+    }
+    if(y0==null) continue;
+    rows.push({y:y0,right});
+    const edge=clamp(x,left+5*d,left+width-5*d);
+    c.beginPath(); c.moveTo(x,y); c.lineTo(edge,y0);
+    c.lineWidth=3*d; c.strokeStyle='#000a'; c.stroke();
+    c.lineWidth=d; c.strokeStyle='#d7eff8'; c.stroke();
+    c.fillStyle='#d7eff8'; c.beginPath(); c.arc(x,y,2.5*d,0,7); c.fill();
+    c.fillStyle='#071116eb'; c.beginPath(); c.roundRect(left,y0-11*d,width,22*d,4*d); c.fill();
+    c.textAlign='center'; c.fillStyle='#f3faff'; c.fillText(q.name,left+width/2,y0,width-10*d);
+    if(rows.length===(small?4:6)) break;
+  }
+  c.restore();
+}
+
+function overlay(){ const c=ov.getContext('2d'),W=ov.width,H=ov.height,d=W/ov.clientWidth,m=sim.m,b=sim.basis; c.clearRect(0,0,W,H); const F=(s,w=600)=>c.font=`${w} ${s*d}px Barlow,sans-serif`; F(14); c.fillStyle='#d5e4ea'; c.textBaseline='alphabetic';
+  // Keep the machine readout clear of the near field, even on a phone.
+  const probe={linear:'Linear',curved:'Curved',phased:'Phased'}[sim.sc.probe],heart=sim.key==='heart',compact=W<500*d;
+  c.textAlign='left'; F(14,600); c.fillStyle=m.frozen?'#ffb48c':'#8fe3b4';
+  c.beginPath(); c.arc(14*d,16*d,3.5*d,0,7); c.fill();
+  c.fillText(m.frozen?'Frozen':'Live',24*d,21*d);
+  c.fillStyle='#d5e4ea'; F(compact?13:14,500);
+  c.fillText(probe+'  '+sim.freq+' MHz'+(heart?'     '+Math.round(sim.heart.hr)+' bpm':''),80*d,21*d,W-155*d);
+  c.textAlign='right'; c.fillText(cm(sim.depth),W-12*d,21*d);
+  const start=sim.toPx(.5,0)[1],mi=sim.depth>10?1:sim.depth>3?.5:.1;
+  const st=sim.depth>10?5:sim.depth>3?1:.5;
+  c.fillStyle='#8099a5';
+  for(let z=0;z<=sim.depth+.01;z+=mi) c.fillRect(W-7*d,start+z*sim.ppc,4*d,d);
+  F(13); c.fillStyle='#d5e4ea';
+  for(let z=st;z<=sim.depth+.01;z+=st){
+    const y=start+z*sim.ppc;
+    c.fillRect(W-11*d,y,8*d,d); c.fillText(+z.toFixed(1),W-14*d,y+4*d);
+  }
+  const f=start+sim.depth*.5*sim.ppc;
+  c.fillStyle='#ff8447'; c.beginPath(); c.moveTo(W-11*d,f); c.lineTo(W-3*d,f-5*d); c.lineTo(W-3*d,f+5*d); c.fill();
+  if(!m.color&&m.mode==='b'&&!(m.tint&&m.frozen)){
+    const gy=sim.top+28*d,gh=Math.min(96*d,sim.vp[3]*.38),q=c.createLinearGradient(0,gy,0,gy+gh);
+    q.addColorStop(0,'#fff'); q.addColorStop(1,'#000'); c.fillStyle=q; c.fillRect(10*d,gy,6*d,gh);
+    c.strokeStyle='#5b717b'; c.lineWidth=.8*d; c.strokeRect(10*d,gy,6*d,gh);
+  }
+  const right=sim.sc.marker==='right',e0=sim.toPx(right?1:0,0);
+  c.fillStyle='#ff8447'; c.beginPath(); c.arc(e0[0]+(right?14:-14)*d,sim.top+7*d,5*d,0,7); c.fill();
+  F(14); c.fillStyle='#d5e4ea';
+  // A frozen frame keeps the orientation and view it was acquired with.
+  if(!m.frozen){ overlay.rotation=sim.pose.rot; overlay.view=null; }
+  const r=((overlay.rotation%360)+360)%360,E=sim.sc.edges,longAxis=['lung','ruq','luq'].includes(sim.key);
+  const angle=(r+(longAxis?90:0))%360,side=angle<40||angle>320?0:Math.abs(angle-180)<40?1:-1;
+  if(m.mode==='b'&&E[0]&&sim.key!=='phantom'&&side>=0){
+    c.textAlign='left'; c.fillText(E[side],12*d,H-7*d);
+    c.textAlign='right'; c.fillText(E[1-side],W-12*d,H-7*d);
+  }
+  if(heart&&!kase&&!exam&&m.mode==='b'){
+    if(!m.frozen) overlay.view=Object.keys(VIEWS).map(k=>[sim.match(k),k]).sort((a,b)=>b[0]-a[0])[0];
+    const v=overlay.view;
+    if(v?.[0]>.8){ c.textAlign='right'; c.fillStyle='#8fe3b4'; c.fillText(VIEWS[v[1]].name,W-12*d,H-7*d,W*.62); }
+  }
+  // colour box
+  if(m.color){ c.strokeStyle='#fff9'; c.lineWidth=1.2*d; c.beginPath(); const[a,t,q,bt]=sim.box; for(let i=0;i<=12;i++) c.lineTo(...sim.toPx(a+(q-a)*i/12,t*sim.depth)); for(let i=12;i>=0;i--) c.lineTo(...sim.toPx(a+(q-a)*i/12,bt*sim.depth)); c.closePath(); c.stroke(); const g=c.createLinearGradient(0,60*d,0,140*d); g.addColorStop(0,'#ffd133');g.addColorStop(.45,'#730000');g.addColorStop(.5,'#000');g.addColorStop(.55,'#000d80');g.addColorStop(1,'#4de6ff'); c.fillStyle=g; c.fillRect(12*d,66*d,9*d,74*d); c.fillStyle='#a9bec7'; F(13,500); c.textAlign='left'; c.fillText('Toward',26*d,76*d); c.fillText('Away',26*d,140*d); }
+  // m-line and gate
+  if(m.mode!=='b'){ c.strokeStyle='#ffffffb0'; c.setLineDash([5*d,6*d]); c.lineWidth=1.3*d; c.beginPath(); c.moveTo(...sim.toPx(m.mline,0)); c.lineTo(...sim.toPx(m.mline,sim.depth)); c.stroke(); c.setLineDash([]); if(m.mode==='pw'){ const z=m.gateD*sim.depth; c.strokeStyle='#ff8447'; c.lineWidth=2.4*d; for(const o of[-.25,.25]){ const q=sim.toPx(m.mline,z+o); c.beginPath(); c.moveTo(q[0]-11*d,q[1]); c.lineTo(q[0]+11*d,q[1]); c.stroke(); } spectrum(c,W,H,d,F); } }
+  if(sim.key==='heart'){ c.strokeStyle='#8fe3b4'; c.lineWidth=1.4*d; c.beginPath(); const y0=m.mode==='b'?H-14*d:H*.61,x0=12*d,w=Math.min(150*d,W*.25); for(let i=0;i<=80;i++){ const ph=((sim.ph.c-(80-i)/80*1.6)%1+2)%1; c.lineTo(x0+w*i/80,y0-sim.ph.ecg(ph)*22*d); } c.stroke(); { const y=y0-sim.ph.ecg(sim.ph.c)*22*d; c.fillStyle='#8fe3b455'; c.beginPath(); c.arc(x0+w,y,6*d,0,7); c.fill(); c.fillStyle='#c9ffe0'; c.beginPath(); c.arc(x0+w,y,2.6*d,0,7); c.fill(); } }
+  if(m.tint&&m.frozen&&m.mode==='b'&&!sim.measure&&!quiz&&!exam&&(!kase||kase.pick)) labelFrame(c,W,H,d,F);
+  if(sim.cal){ const[a,y,q,z]=sim.cal; c.strokeStyle='#ff8447'; c.lineWidth=2*d; c.beginPath(); for(const[u,v]of[[a,y],[q,z]]){c.moveTo(u-6*d,v);c.lineTo(u+6*d,v);c.moveTo(u,v-6*d);c.lineTo(u,v+6*d)} c.stroke(); c.setLineDash([2*d,4*d]); c.beginPath(); c.moveTo(a,y); c.lineTo(q,z); c.stroke(); c.setLineDash([]); const strip=m.mode==='m'&&y>H*.6; const L=strip?Math.abs(z-y)/sim.vm[3]*sim.depth:sim.calCm(); const t=L<1?(L*10).toFixed(1)+' mm':L.toFixed(2)+' cm'; F(16,700); c.textAlign='left'; const tw=c.measureText(t).width,tx=clamp(Math.max(a,q)+10*d,4,W-tw-40*d); c.fillStyle='#000a'; c.fillRect(tx-4*d,z-16*d,tw+8*d,22*d); c.fillStyle='#ffb48c'; c.fillText(t,tx,z); }
+  if(quiz&&(!quiz.find||quiz.pick)){ const q=sim.toPx(quiz.u,quiz.v*sim.depth),r=13*d; for(const[l,s]of[[5,'#000a'],[2.4,'#ff8447']]){ c.lineWidth=l*d; c.strokeStyle=s; c.beginPath(); c.arc(q[0],q[1],r,0,7); c.stroke(); } }
+  if(hover&&!drag&&!quiz&&!exam&&!(kase&&!kase.pick)&&!sim.measure){ const[u,v]=sim.toUV(...hover); if(u>0&&u<1&&v>0&&v<1&&(m.mode==='b'||hover[1]<H*.58)){ if(hover!==overlay.point||sim.frames%4===0){ overlay.point=hover; hoverName=nameOf(sim.eng.probe(u,v).id); } if(hoverName){ F(15); c.textAlign='left'; const w=Math.min(W-28*d,c.measureText(hoverName).width),x=Math.min(hover[0]+14*d,W-w-14*d),y=Math.max(hover[1]-12*d,20*d); c.fillStyle='#eef6f9'; c.beginPath(); c.roundRect(x-7*d,y-17*d,w+14*d,24*d,5*d); c.fill(); c.fillStyle='#0b2a38'; c.fillText(hoverName,x,y,w); } } }
+}
+const VM=150;
+function sampleFlow(dt){ if(sim.m.mode!=='pw'||sim.m.frozen) return; const q=sim.eng.probe(sim.m.mline,sim.m.gateD); const isF=Math.abs(q.v)>.5; sim.spec.push({x:sim.sweep,v:q.v,w:isF?1:0}); if(sim.spec.length>1200) sim.spec.shift();
+  if(sim.key!=='heart') return; const c=sim.ph.c,B=sim.beatA; if(B&&c<B.c){ const lone=B.full; if(lone){ sim.vtis=[...(sim.vtis||[]).slice(-1),B.s]; const v=sim.vtis.reduce((a,b)=>a+b)/sim.vtis.length; sim.vti=v>1.5?v:null; } sim.beatA={c,s:0,full:true}; } else if(!B) sim.beatA={c,s:0,full:false}; const A=sim.beatA; A.c=c; if(c>.06&&c<.6&&q.v<0&&(q.id===15||q.id===20)) A.s+=-q.v*dt; }
+function spectrum(c,W,H,d,F){ const y0=H*.62,h=H*.38,mid=y0+h*.45,k=h*.5/VM; c.fillStyle='#000'; c.fillRect(0,y0,W,h); c.fillStyle='#fff5'; c.fillRect(0,mid,W,1*d); const S=sim.spec,w=Math.max(2*d,W*.0055); let i0=0; for(let i=S.length-1;i>0;i--) if(S[i].x<S[i-1].x){i0=i;break} const cur=sim.sweep; let j0=0; for(let i=i0-1;i>0;i--) if(S[i].x<S[i-1].x){j0=i;break}
+  S.forEach((s,i)=>{ if(i<j0||(i<i0&&s.x<cur+.02)) return; const x=s.x*W,v=s.v; if(!s.w) return; const nx=S[i+1]&&S[i+1].x>s.x?Math.min(W*.05,(S[i+1].x-s.x)*W+1):w; for(let n=0;n<14;n++){ const f=1-Math.abs(((i*7919+n*104729)%997)/997)**2*.45,a=.15+.5*((i*31+n*17)%10)/10; c.fillStyle=`rgba(235,242,245,${a})`; c.fillRect(x,mid-v*f*k,nx,2*d); } });
+  F(13,500); c.textAlign='right'; c.fillStyle='#a9bec7'; for(const v of[100,-100]){ c.fillText(v+' cm/s',W-6*d,mid-v*k+4*d); } if(sim.key==='heart'){ F(W<500*d?14:17,700); c.fillStyle='#ffb48c'; c.textAlign='left'; c.fillText(sim.vti?'VTI '+sim.vti.toFixed(1)+' cm':'Place the gate in the outflow tract',10*d,y0+20*d,W-100*d); } }
+
+/* ---------- frame loop ---------- */
+function fit(){ const s=$('stage'),r=Math.min(devicePixelRatio||1,1.6),w=Math.max(2,Math.round(s.clientWidth*r)),h=Math.max(2,Math.round(s.clientHeight*r)); sim.displayScale=w/Math.max(1,s.clientWidth); if(gl.width!==w||gl.height!==h){gl.width=ov.width=w;gl.height=ov.height=h;sim.cal=null} const q=Math.min(devicePixelRatio||1,2),a=Math.round(map.clientWidth*q),b=Math.round(map.clientHeight*q); if(a&&(map.width!==a||map.height!==b)){map.width=a;map.height=b} }
+function check(){ const s=mod.steps[step]; if(!s||!s.ok) return; let y=false; try{y=s.ok(sim)}catch(e){console.warn(e)} const n=performance.now(); if(!y) hold=0; else if(!hold) hold=n; else if(n-hold>450&&!drag) advance(); }
+let pulled=0;
+/* while something is being moved, the 3D view is also redrawn between scan frames on machines that keep up */
+function between(now){ if(!ready||!MAP.fast||!MAP.three||!(drag?.k&&drag.far||G)) return; try{ gliding(now); pull(1-Math.exp(-(now-pulled)/28)); pulled=now; sim.basis=basisOf(sim.pose,sim.sc.skin); if(mod.kind==='line'&&sim.needle&&sim.needle.len<.05) placeNeedle(); MAP.paint(map,sim,sim.m.tint,sim.needle); drawGuide(); }catch(e){ console.error(e); } }
+function frame(now){ requestAnimationFrame(frame); if(document.hidden) return; if(now-last<27){ between(now); return; } const gap=now-last; last=now;
+  try{ if(!sim.eng.prepare(sim.key)) return; if(!ready){ready=true;refresh();$('wait').hidden=true;$('stage').classList.add('ready')}
+    gliding(now); pull(1-Math.exp(-(now-pulled)/28)); pulled=now; fit(); if(mod.kind==='line'){ sim.basis=basisOf(sim.pose,sim.sc.skin); if(sim.needle&&sim.needle.len<.05) placeNeedle(); }
+    const dt=Math.min(gap/1000,.12); sim.tick(dt); sampleFlow(dt); overlay(); if(map.width>2) { MAP.paint(map,sim,sim.m.tint,sim.needle); drawGuide(); } if(snap){ snap=false; const s=document.createElement('canvas'); s.width=gl.width; s.height=gl.height; const x=s.getContext('2d'); x.drawImage(gl,0,0); x.drawImage(ov,0,0); s.toBlob(b=>keep(`ultrasound-${mod.id}.png`,b),'image/png'); }
+    if(sim.frames%5===0){ check(); if($('vm')){ const t=mod.steps[step]?.view,v=t?sim.match(t):Math.max(...Object.keys(VIEWS).map(k=>sim.match(k))); $('vm').textContent=Math.round(v*100)+'%'; $('vmi').style.width=v*100+'%'; $('vmi').className=v>.8?'good':''; } }
+    if(mod.kind==='line') syringe();
+    ivl.push(gap); if(ivl.length>24){ const a=ivl.reduce((x,y)=>x+y)/ivl.length; ivl=[]; if(a<45) MAP.fast=true; else if(a>65) MAP.fast=false; if(a>75&&!resized&&!sim.m.frozen){resized=true;sim.eng.size(168,384);P3.low=1} }
+  }catch(e){ console.error(e); $('wait').hidden=false; $('wait').textContent='The image could not start. '+e.message; ready=false; last=1e15; } }
+function syringe(){ const v=sim.tipIn,e=$('syringe'),n=sim.needle; const t=sim.wire?'Wire in place.':!n||n.len<.05?'Needle at the skin.':v?(v.art?'Bright red, pulsing blood in the syringe.':'Dark blood, steady flow in the syringe.'):sim.tent?'You feel the vessel wall give under the tip.':'No blood return.'; if(e.textContent!==t) e.textContent=t; const c=sim.wire?'ok':v?(v.target?'ok ':'bad ')+(v.art?'art':'ven'):''; if(e.className!==c) e.className=c; $('wire').classList.toggle('hot',!!v&&!sim.wire); $('fwd1').classList.toggle('hot',!v&&!sim.wire); }
+Sim.prototype.preFrame=function(){ if(mod.kind==='line') needleState(); };
+try{ sim=new Sim(gl); const start=(d)=>{ const h=location.hash.slice(1); load(d?.id||(MODULES.some(m=>m.id===h)?h:'basics'),d?.step||0); requestAnimationFrame(frame); };
+  const hot=window.claude?.hot; hot?.snapshot?.(()=>({id:mod.id,step})); hot?.ready?hot.ready(start):start(hot?.data); window.__t={pull,get sim(){return sim},get mod(){return mod},get step(){return step},load,moveNeedle,nset,placeNeedle,refresh,get report(){return report},get kase(){return kase},get quiz(){return quiz},seat,build,newPatient,kinds,goal,csv};
+}catch(e){ $('wait').textContent=e.message+' Try a current version of Chrome, Edge, Safari or Firefox.'; }
+}

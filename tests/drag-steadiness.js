@@ -1,0 +1,15 @@
+const BASE=process.env.BASE||'http://localhost:8123'; require('fs').mkdirSync('out',{recursive:true});
+// slow 1px drags driven in-page, one paint per step; reports jumps. usage: jit.js mods kind port
+const {chromium}=require('playwright');
+(async()=>{const[,,mods,kinds='body,tail,turn']=process.argv;const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+for(const m of mods.split(',')){const p=await b.newPage({viewport:{width:1440,height:900}});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,300)));await p.goto(`${BASE}/#${m}`,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>MAP.three&&MAP.tail&&__t.sim.frames>8&&document.getElementById('wait').hidden,null,{timeout:60000});await p.waitForTimeout(1500);
+for(const k of kinds.split(','))for(const[dx,dy]of(process.argv[5]||"r,l,d,u").split(",").map(q=>({r:[1,0],l:[-1,0],d:[0,1],u:[0,-1]}[q]))){const r=await p.evaluate(async([k,dx,dy])=>{const map=document.getElementById('map'),s=__t.sim;map.setPointerCapture=()=>{};Object.assign(s.pose,window.P0||(window.P0={...s.pose}));__t.refresh();
+ if(!window.RA){window.RA=requestAnimationFrame;window.requestAnimationFrame=f=>{window.F=f;return 0};await new Promise(r=>setTimeout(r,400));const c=map.getContext('2d'),o=c.fillText.bind(c);window.L={};c.fillText=(t,x,y)=>{L[t]=[x,y];o(t,x,y)}}
+ const paint=()=>{s.basis=basisOf(s.pose,s.sc.skin);__t.pull?.(1);s.basis=basisOf(s.pose,s.sc.skin);if(s.needle&&s.needle.len<.05)__t.placeNeedle();s.frames++;MAP.paint(map,s,false,s.needle)};
+ for(let i=0;i<30;i++)paint();const g=P3.grip,R=map.getBoundingClientRect(),K=R.width/map.width;const a=k==='naim'?g.n.aim:k==='nslide'?g.n.slide:k==='needle'?g.n.at:k==='tail'?MAP.tail:k==='turn'?MAP.handle:[g.F[0]+g.dx*g.L*.35,g.F[1]+g.dy*g.L*.35];const X=R.left+a[0]*K,Y=R.top+a[1]*K;
+ const ev=(t,x,y)=>map.dispatchEvent(new PointerEvent(t,{pointerId:1,clientX:x,clientY:y,bubbles:true,pointerType:'mouse'}));ev('pointerdown',X,Y);const on=MAP.on,tr=[];
+ for(let i=1;i<=60;i++){ev('pointermove',X+dx*i,Y+dy*i);paint();const h=P3.grip;tr.push({pose:[s.pose.x*10,s.pose.y*10,s.pose.rot,s.pose.tilt,s.pose.rock],tail:h.T.slice(),aim:h.n?.aim?.slice(),foot:h.F.slice(),ring:h.tq.slice(),press:h.pw.slice(),...Object.fromEntries(Object.entries(L).map(([t,v])=>['label '+t,v]))})}
+ const still=[];for(let i=0;i<12;i++){ev('pointermove',X+dx*60,Y+dy*60);paint();still.push(P3.grip.T.slice())}
+ ev('pointerup',X+dx*60,Y+dy*60);const out={};for(const n in tr[0]){let j=0,at=0;for(let i=5;i<tr.length;i++){const q=[0,1,2].map(d=>tr[i-d][n]);if(q.some(v=>!v))continue;const e=Math.hypot(...q[0].map((v,c)=>v-2*q[1][c]+q[2][c]));if(e>j){j=e;at=i}}out[n]=[+j.toFixed(1),at]}
+ const sj=Math.max(...still.slice(4).map((v,i)=>Math.hypot(v[0]-still[i+3][0],v[1]-still[i+3][1])));return{on,sj:+sj.toFixed(2),out}},[k,dx,dy]);
+ console.log(m,k,`${dx},${dy}`,r.on,'held still:',r.sj,'|',Object.entries(r.out).filter(([,v])=>v[0]>1.5).map(([n,v])=>n+' '+v.join('@')).join('  '))}await p.close()}await b.close()})()
