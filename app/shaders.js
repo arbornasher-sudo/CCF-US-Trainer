@@ -33,7 +33,7 @@ float ell2(vec2 p,vec2 r){ float a=length(p/r),b=length(p/(r*r)); return a<1e-4?
 float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
 void ray(float u,out vec3 o,out vec3 d){
   float s=u*2.-1.;
-  if(pGeo.x<.5){ o=pPos+pLat*s*pGeo.y; d=pAx; }
+  if(pGeo.x<.5){ o=pPos+pLat*s*pGeo.y; d=normalize(pAx+pLat*pGeo.w); }
   else { float t=s*pGeo.y; d=pAx*cos(t)+pLat*sin(t); o=pPos+pLat*sin(t)*pGeo.z+pAx*(cos(t)-1.)*pGeo.z; }
 }
 void set(float a,float t,float id){ amp=a; att=t; tid=id; }
@@ -116,6 +116,7 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=32.;vel=vec3(0);mat=p;hard
   if(p.z<.12){ set(.6,.6,32.); spec=skinTex(p.z); }
   if(vessels(p,bd)) return;
   float c=length(p-vec3(4.2,1.,3.)); if(c<.75){ set(.004,.1,30.); return; } spec+=1.2*ln(c-.78,.03)*pow(abs(bd.z),2.);
+  if(c<.83){ float graz=1.-smoothstep(.04,.34,abs(dot(normalize(p-vec3(4.2,1.,3.)),bd))); att+=2.1*graz; }
   vec3 m=p-vec3(-4.4,1.2,2.6); float n=ell(m,vec3(.8,.9,.55)); if(n<0.) set(.95+.3*vn(p*6.),.7,44.);
   float s=length(p-vec3(7.4,1.,2.4)); if(s<.35){ set(1.2,3.,31.); hard=1; return; }
   for(int i=0;i<6;i++){ vec2 q=vec2(p.x+7.6,p.z-1.-float(i)); spec+=5.*exp(-dot(q,q)/.0012); if(dot(q,q)<.004) tid=45.; }
@@ -170,6 +171,76 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
   if(vessels(p,bd)) return;
 }`;
 
+/* Peripheral IV (forearm / antecubital superficial veins, brachial artery, median nerve, radius/ulna). */
+GLSL.scene.piv = `
+void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),3.);
+  fat(p*1.6);
+  float fz=.86+.12*sin(p.x*1.1+.4)+.04*sin(p.y*.5);
+  if(z>fz){ muscle(p*1.9,vec3(.04,1.,.03)); tid=3.;
+    float sept=abs(p.x+.15-.05*p.y-.18*sin(z*1.8)); fascia(sept,.05,.55,bz); }
+  fascia(z-fz,.032,.95,bz);
+  // Forearm bones deep to flexor muscles
+  float r1=length(vec2(p.x-.95,z-2.55))-.55, r2=length(vec2(p.x+1.15,z-2.75))-.58;
+  if(min(r1,r2)<0.){ hard=1; tid=49.; return; }
+  nerve(vec2(p.x+.14-.02*p.y,z-1.36),vec2(.17,.11),p*1.4,p.y);
+  skinLayer(p*1.6,z*1.4);
+  if(vessels(p,bd)) return;
+}`;
+
+/* Abdominal Aorta (AAA screening). x: patient left, y: cranial, z: depth.
+   P[0]: aorta outer radius (cm), P[1]: thrombus thickness fraction, P[2]: pulse, P[3]: breath, P[4]: bowel gas amount */
+GLSL.scene.aorta = `
+void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),2.);
+  if(z<.18){ set(.26,.7,1.); spec=skinTex(z); return; }
+  fat(p*.9);
+  float f1=1.45+.12*sin(p.x*.6), f2=2.55+.14*sin(p.x*.7+.8);
+  if(z>f1&&z<f2){ float alba=smoothstep(.12,.55,abs(p.x)); muscle(p*.85,vec3(0.,1.,0.)); amp=mix(.36,amp,alba); tid=3.; }
+  fascia(z-f1,.045,.75,bz); fascia(z-f2,.05,.95,bz);
+  // Overlying bowel gas parts laterally as probe pressure increases (graded compression)
+  float clearW=smoothstep(.08,.54,press)*4.2;
+  if(z>3.0&&z<5.6&&P[4]>.05&&abs(p.x)>clearW-.35){
+    float gx=abs(p.x)-clearW, gn=vn(vec3(p.x*.9,p.y*.75+P[3]*.25,z*.9)+4.2);
+    if(gn>.46-P[4]*.16&&gx>-.1){ hard=2; tid=42.; return; }
+  }
+  // Retroperitoneal background tissue
+  if(z>=f2){ float bg=vn(p*vec3(.9,.7,1.4)+2.); set(.10+.13*bg*bg,.52,40.); spec=.15*ln(abs(bg-.55),.04)*bz; }
+  // Lumbar vertebral body anterior cortex + strong acoustic shadow
+  float spZ=11.3+.11*p.y, spD=ell2(vec2(p.x,z-(spZ+1.35)),vec2(2.35,1.35));
+  if(spD<0.){ hard=1; tid=41.; return; }
+  // Abdominal aorta (just anterior and slightly left of spine)
+  float aoR0=max(P[0],.95), bulge=exp(-pow((p.y+.4)/3.8,2.0));
+  float aoR=mix(1.0,aoR0,bulge)*(1.+.045*P[2]);
+  vec2 aoC=vec2(.72-.04*p.y,spZ-.22-aoR);
+  float aoD=length(p.xz-aoC)-aoR;
+  float wallW=.16;
+  if(aoD<wallW&&p.y>-9.&&p.y<8.){
+    if(aoD>=0.){ vec2 n2=normalize(p.xz-aoC+1e-4); float nb=pow(abs(dot(vec3(n2.x,0.,n2.y),bd)),2.5);
+      set(.26+.28*ln(aoD,wallW*.45),.68+2.2*(1.-smoothstep(.05,.35,abs(dot(vec3(n2.x,0.,n2.y),bd)))),59.);
+      spec=(.95*ln(aoD,wallW*.32)+.75*ln(aoD-wallW,wallW*.35))*(.15+.85*nb); mat=p; return; }
+    // Optional crescentic mural thrombus inside AAA
+    if(P[1]>.04&&aoR>1.35){
+      float thk=P[1]*aoR*bulge*(.65+.35*clamp((aoC.y-p.z)/aoR,-.4,1.));
+      if(aoD>-thk){ float tn=vn(p*vec3(2.4,1.6,2.8)+5.); set(.11+.18*tn*tn,.52,39.); spec=.18*ln(aoD+thk,.05)*bz; mat=p; return; }
+    }
+    set(.006,.12,59.); spec=0.; vel=vec3(0.,-1.,0.)*(10.+68.*P[2]); mat=p+vel*time*.03; return;
+  }
+  // Inferior vena cava (right of midline, oval, compresses with probe pressure)
+  float ivcRx=1.08*(1.+.18*press), ivcRz=max(.14,.78*(1.-.68*smoothstep(.08,.65,press))*(1.-.22*P[3]));
+  vec2 ivcC=vec2(-1.62+.03*p.y,spZ-1.45);
+  float ivcD=ell2(p.xz-ivcC,vec2(ivcRx,ivcRz));
+  if(ivcD<.08&&p.y>-9.&&p.y<8.){
+    if(ivcD>=0.){ set(.2,.6,25.); spec=.55*bz; mat=p; return; }
+    set(.006,.12,25.); spec=0.; vel=vec3(0.,1.,0.)*(14.+6.*P[3])*(1.-.5*press); mat=p+vel*time*.03; return;
+  }
+  // Superior mesenteric artery (bright echogenic collar anterior to upper aorta)
+  if(p.y>-1.&&p.y<5.5){
+    vec2 smaC=vec2(.62,aoC.y-aoR-1.45-.12*max(0.,p.y));
+    float smaD=length(p.xz-smaC)-.32;
+    if(smaD<.35){ if(smaD<0.){ set(.006,.12,7.); vel=vec3(0.,-1.,0.)*(8.+45.*P[2]); mat=p; return; }
+      set(.48+.16*vn(p*4.),.58,7.); spec=.5*ln(smaD,.06)*bz; mat=p; return; }
+  }
+}`;
+
 /* Lung: y is cranial, ribs run across. P: 0 slide(cm) 1 bline density 2 lung point y (or -99) 3 effusion 4 consolidation 5 resp 6 pulse 7 irregular pleura */
 GLSL.scene.lung = `
 uniform highp sampler2D aP; // over (x,y): r skin, g pleura. Over (x,z): b top of the diaphragm. All in cm.
@@ -177,7 +248,9 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
   vec2 q=(p.xy-aO.xy)/aS.xy; vec2 M=texture(aP,q).xy; float z=p.z-M.x,plz=M.y,d=p.z-plz,bz=pow(abs(bd.z),2.);
   if(z<.16){ set(.25,.7,1.); spec=skinTex(z); return; }
   fat(p); vec3 pi=p; pi.y+=P[5]*1.5;
-  if(d<0.){ anatomy(p,bd); if(hard==0&&d>-.16) spec+=.5*ln(d+.09,.03); return; }   // endothoracic fascia just outside the pleura
+  if(d<0.){
+    if(P[7]>.5&&z>.42&&d<-.2){ float em=vn(p*vec3(2.8,2.2,3.6)+4.); if(em>.60){ hard=2; tid=6.; return; } }
+    anatomy(p,bd); if(hard==0&&d>-.16) spec+=.5*ln(d+.09,.03); return; }   // endothoracic fascia just outside the pleura
   float yd=texture(aP,vec2(q.x,(max(p.z,plz+1.)-aO.z)/aS.z)).z-P[5]*1.5-.35*smoothstep(.9,0.,d); vec3 m=p; m.y+=P[0]; mat=m; spec=0.;
   float top=-.8+5.2*min(P[3],1.),air=top+.22*d+.25*sin(p.x*.9+d*.7); // the aerated lung floats above this level
   float dep=P[3]>0.?.9*P[3]*smoothstep(top+2.6,top,p.y):0.;
@@ -191,6 +264,7 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
       set(.004,.1,26.); mat=p; vel=vec3(0,.3,0); if(P[8]>.5) amp=.03+.22*smoothstep(.62,.75,vn(p*5.+vec3(0,P[0]*1.5,time*.25)));
       spec=2.*ln(d,.03)*bz+1.4*ln(lb,.04)+1.6*ln(d-dep,.03)*step(air,p.y); return; }
     if(d<dep+cz){ set(.24+.08*vn(m*4.),.45,27.); spec=1.5*ln(d-dep,.03)*bz;
+      float shred=ln(d-(dep+cz)+.28*(sh-.5),.09); if(P[4]>0.) spec+=2.6*shred;
       float br=vn(vec3(m.x*3.,m.y*2.,m.z*3.2)); if(P[4]>0.&&br>.76){ amp=1.6; spec+=2.; } return; }
     hard=2; tid=10.; return; }
   // below the diaphragm the organs move with breathing
@@ -199,10 +273,34 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
   if(hard==0){ spec+=2.8*ln(dd,.08); if(dd<.12){ set(.6,.6,28.); spec+=1.2; } if(d<.3) spec+=1.1*ln(d,.03)*bz; }
 }`;
 
-/* The FAST windows. Both flanks and the pelvis share one shader. y is cranial and z runs into the body. P: 0 slide 3 blood in the chest 5 breathing 9 free fluid in the belly (0 to 1) 10 liver vessels */
+/* The FAST windows & pelvis. Both flanks and the pelvis share one shader. y is cranial and z runs into the body.
+   P: 0 slide 3 blood in chest 5 breathing 9 free fluid (0..1) 10 liver vessels 11 bladder fill scale (0=default) 12 female pelvis */
 GLSL.scene.ruq=GLSL.scene.luq=GLSL.scene.pelvis = `
 uniform highp sampler2D aP; uniform highp sampler3D aF; // aF: the amount of free fluid at which each spot turns to fluid
-void body(vec3 p,vec3 bd){ anatomy(p,bd); if(P[9]<=0.||hard==1||aKind==12||aKind>13&&aKind<18) return; float e=P[9]-texture(aF,(p-aO)/aS).x*1.6; if(e<-.05) return;
+void body(vec3 p,vec3 bd){
+  if(P[11]>.05){
+    // Adjustable bladder volume mode (scales the bladder cavity cleanly around its centre)
+    vec3 bc=vec3(0.,-1.8,5.8), br=vec3(3.4,3.1,2.5)*P[11];
+    float bld=ell(p-bc,br);
+    if(bld<0.){ hard=0; set(.004,.1,143.); mat=p; vel=vec3(0); spec=0.; return; }
+    if(bld<.22){ hard=0; set(.32+.1*vn(p*4.),.5,148.); mat=p; spec=.95*ln(bld,.06)*pow(abs(bd.z),2.); return; }
+    anatomy(p,bd); if(aKind==12||aKind==14){ set(.14+.1*vn(p*3.),.52,40.); spec=0.; }
+  } else { anatomy(p,bd); }
+  // Optional female pelvis anatomy: anteverted uterus behind the bladder + Pouch of Douglas free fluid
+  if(P[12]>.5&&hard!=1&&aKind!=12&&aKind!=14){
+    vec3 uc=vec3(0.,-.2,8.8), uq=p-uc;
+    float ut=ell(vec3(uq.x,uq.y*.78-uq.z*.35,uq.z*.92+uq.y*.32),vec3(2.1,2.6,1.45));
+    if(ut<0.){
+      hard=0; float m=vn(p*3.5); set(.19+.09*m,.52,43.); mat=p; vel=vec3(0);
+      float endo=ln(uq.z*.92+uq.y*.32,.11)*smoothstep(1.9,.4,abs(uq.y))*smoothstep(1.1,.2,abs(uq.x));
+      spec=.75*ln(ut,.05)*pow(abs(bd.z),2.)+1.45*endo; return;
+    }
+    if(P[9]>.05){
+      float pod=ell(p-vec3(0.,-1.5,10.5),vec3(2.4,1.9,1.25*min(P[9],1.2)));
+      if(pod<0.){ hard=0; set(.004,.1,58.); mat=p; vel=vec3(0); spec=.85*ln(pod,.06); return; }
+    }
+  }
+  if(P[9]<=0.||hard==1||aKind==12||aKind>13&&aKind<18) return; float e=P[9]-texture(aF,(p-aO)/aS).x*1.6; if(e<-.05) return;
   if(e>0.){ hard=0; set(.004,.1,58.); mat=p; vel=vec3(0); spec=.9*ln(e,.05); } else if(hard==0) spec+=.9*ln(e,.05); }
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0;
   vec2 q=(p.xy-aO.xy)/aS.xy; vec2 M=texture(aP,q).xy; float z=p.z-M.x,plz=M.y,d=p.z-plz,bz=pow(abs(bd.z),2.);
@@ -281,7 +379,7 @@ bool heart(vec3 p,vec3 bd,out float outer){
   if(pt<0.&&np>-.1){ blood(p,56.,(np<3.?Pn:vec3(-.7,.2,.7))*QOUT*.7); return true; }
   if(pt<.14&&np>.2&&la>0.&&ao>.17){ set(.38,.6,56.); spec=.8*ln(pt-.04,.05); mat=p; return true; }
   if(la<0.&&(nm>-.05||en>0.)){ blood(p,18.,-Mn*QIN*.4*smoothstep(2.5,0.,nm)); return true; }
-  if(ra<0.&&(nt>-.05||rv>0.)){ blood(p,19.,-Tn*QIN*.3*smoothstep(2.5,0.,nt)); return true; }
+  if(ra<0.&&(nt>-.05||rv>0.)){ blood(p,19.,-Tn*QIN*.3*smoothstep(2.5,0.,nt)); if(P[19]>.01){ float sw=vn(p*3.4+vec3(sin(time*4.+p.z),time*3.2,cos(time*3.5+p.x))); float b2=vn(p*7.5-vec3(0.,time*5.5,0.)); float mb=P[19]*smoothstep(.22,.74,sw*.65+b2*.55); amp+=mb*1.05; spec+=mb*.72; } return true; }
   vec3 nn=normalize(V*lv+U*lu+W*(lw-.5)*.25+1e-4);
   // Keep the inner ridges and papillary echoes attached to the contracting wall.
   vec3 rest=r-nn*dL;
@@ -294,7 +392,7 @@ bool heart(vec3 p,vec3 bd,out float outer){
     float lvot=smoothstep(1.7,.5,length(aa-VL*dot(aa,VL)))*smoothstep(-5.,-1.,na),inl=smoothstep(1.8,.4,length(am-Mn*nm))*smoothstep(-6.,-1.,nm); blood(p,15.,VL*QOUT*(lvot*.95+.05)-Mn*QIN*inl); return true; }
   if(ep<0.&&rw<4.4){ float k=en/TH; vec3 mp=rest-nn*(en-k*.9); myo(mp,s>LR*.55&&lw>-2.6?37.:14.); float incidence=abs(dot(nn,bd));
     amp*=.65+1.05*incidence; spec=(.68*ln(en,.065)+.7*ln(ep+.03,.05))*(.18+.82*incidence*incidence); return true; }
-  if(rv<0.){ float tq=rv+.33*smoothstep(.29,.78,vn(r*3.4)); if(tq>0.||B.w<-.05){ myo(r,17.); spec=.28*ln(tq,.06); return true; } blood(p,16.,-Tn*QIN*.5*smoothstep(-4.,0.,nt)+Pn*QOUT*.6*smoothstep(-4.,0.,np)); return true; }
+  if(rv<0.){ float tq=rv+.33*smoothstep(.29,.78,vn(r*3.4)); if(tq>0.||B.w<-.05){ myo(r,17.); spec=.28*ln(tq,.06); return true; } blood(p,16.,-Tn*QIN*.5*smoothstep(-4.,0.,nt)+Pn*QOUT*.6*smoothstep(-4.,0.,np)); if(P[20]>.01){ float sw=vn(p*3.6+vec3(cos(time*4.+p.y),time*3.6,sin(time*3.8+p.x))); float mb=P[20]*smoothstep(.34,.82,sw); amp+=mb*.68; spec+=mb*.42; } return true; }
   // thin walls, and fat in the grooves
   float thin=min(la,ra); bool w=rv<.34&&thin>.2; if(w){ myo(p,17.); amp*=1.1; } else set(thin<.2?.22+.1*vn(p*4.):.2+.2*vn(p*3.),.6,40.); mat=p; spec=.3*ln(thin-.04,.06)+.35*ln(rv-.02,.05); return true;
 }
@@ -307,6 +405,8 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
     float o; if(heart(p,bd,o)) return;
     float e=EFF*(1.+.35*clamp(-dot(p-(HC+SH),U)*.4,-1.,1.2)); if(EFF>0.&&o<e&&dot(p-(HC+SH),W)<6.){ set(.004,.1,24.); vel=vec3(0); mat=p; spec=1.5*ln(o,.05); return; }
     float pc=o-max(e,0.); if(pc<.16){ set(.3,.6,54.); spec=1.6*ln(pc-.07,.075)*(.48+.52*bz); mat=p; return; }
+    // Left pleural effusion posterior to descending aorta (differentiates from anterior pericardial effusion in PLAX)
+    if(P[21]>.05&&o>.2){ vec3 plq=p-vec3(3.1,-1.5,15.4); float pld=ell(plq,vec3(4.2,4.8,2.2*P[21])); if(pld<0.){ set(.004,.1,26.); vel=vec3(0); mat=p; spec=.9*ln(pld,.08); return; } }
     vec3 hh=p-vec3(-1.7,-6.9,9.)+vec3(0,RESP*.9,0),hd=normalize(vec3(-.45,-.8,-.45)); float ht=dot(hh,hd),hv=max(length(hh-hd*ht)-(.24+.28*IVCr-.03*ht),max(-ht,ht-5.)),dd=min(d,hv); if(dd<0.){ blood(p,33.,vec3(0,1,0)*14.); return; } if(dd<.09&&y<-4.){ set(.6,.6,d<hv?25.:33.); spec=1.5*(.3+.7*bz); return; }
   }
   // chest wall stays put; the organs below the diaphragm move with breathing
@@ -329,14 +429,14 @@ void sceneW(vec3 p,vec3 bd){ raw=p; float a=WARP; vec3 q=p; q.z+=press*SQC*(1.-e
 
 GLSL.hit = `
 layout(location=0) out vec4 o0;
-void main(){ vec3 o,d; ray(gl_FragCoord.x/res.x,o,d); float n=300.,st=depth/n,z=st*.5; float hz=-1.,kind=0.,id=0.; vec3 m=vec3(0); int bis=-1; float lo=0.,hi=0.;
+void main(){ vec3 o,d; ray(gl_FragCoord.x/res.x,o,d); float sec=pGeo.x<.5?sqrt(1.+pGeo.w*pGeo.w):1.; float n=300.,st=depth/n,z=st*.5; float hz=-1.,kind=0.,id=0.; vec3 m=vec3(0); int bis=-1; float lo=0.,hi=0.;
   // march, then bisect, with a single call site so shader compilers stay quick
-  for(int i=0;i<310;i++){ sceneW(o+d*z,d);
+  for(int i=0;i<310;i++){ sceneW(o+d*(z*sec),d);
     if(bis<0){ if(hard>0){ hi=z; lo=max(z-st,0.); bis=0; hz=z; kind=float(hard); m=mat; id=tid; z=(lo+hi)*.5; } else { z+=st; if(z>depth) break; } }
     else { if(hard>0){ hi=z; hz=z; kind=float(hard); m=mat; id=tid; } else lo=z; z=(lo+hi)*.5; if(++bis>6) break; } }
   float B=0.;
 #ifdef LUNG
-  if(kind>1.5){ vec3 p=o+d*hz; bool ptx=P[2]>-90.&&p.y>P[2]; 
+  if(kind>1.5){ vec3 p=o+d*(hz*sec); bool ptx=P[2]>-90.&&p.y>P[2]; 
     if(!ptx&&P[1]>0.){ float s=dot(m,normalize(pLat+vec3(.01,.02,0)))/.42; float c=floor(s); for(float j=-1.;j<=1.;j++){ vec3 r=h3(vec3(c+j,floor(dot(m,pEl)*1.2),5.)),r2=h3(vec3(c+j,9.,2.)); float on=smoothstep(0.,.12,P[1]*(.8+.35*sin(time*.9+r2.x*6.3))-r.x); if(on>0.){ float x=(s-(c+j+.1+.8*r.y))*.42; B+=on*(.35+.9*r.z*r.z)*exp(-x*x/(.0011+.03*P[1]*r2.y*r2.y*r2.y)); } } }
     if(ptx) kind=3.; }
 #endif
@@ -352,13 +452,13 @@ float metal(vec3 p,vec3 bd){ float v=0.; vec3 nd=normalize(nB-nA+1e-5); float an
   if(nOn>.5){ v+=7.*br*sg(p,nA,nB,.035,slice); v+=6.*sg(p,nB-nd*.06,nB,.05,slice); for(float k=1.;k<4.;k++) v+=1.1*br*pow(.5,k)*sg(p-bd*.13*k,nA,nB,.03,slice*.8); }
   for(int i=0;i<nW-1;i++) v=max(v,5.*sg(p,wP[i],wP[i+1],.028,slice)+1.2*sg(p-bd*.1,wP[i],wP[i+1],.025,slice));
   return v; }
-void main(){ vec3 o,d; float u=gl_FragCoord.x/res.x; ray(u,o,d); float z=gl_FragCoord.y/res.y*depth; vec3 p=o+d*z;
+void main(){ vec3 o,d; float u=gl_FragCoord.x/res.x; ray(u,o,d); float sec=pGeo.x<.5?sqrt(1.+pGeo.w*pGeo.w):1.; float z=gl_FragCoord.y/res.y*depth; vec3 p=o+d*(z*sec);
   int L=int(gl_FragCoord.x); vec4 H=texelFetch(tHit,ivec2(L,0),0); float hz=H.x;
   float cell=max(depth/480.,.012); vec2 g; float A; float at; float id; float V=0.; float S=0.,Ss=0.;
   float bk=floor(z/hz); /* the beam has thickness: sample across the slice so edges are soft where they are slanted */
   uvec3 hj=pcg(uvec3(ivec3(gl_FragCoord.xy,7))); vec2 hu=(vec2(hj.xy)+1.)/4294967297.; float je=sqrt(-2.*log(hu.x))*cos(6.2832*hu.y);
   float thick=(pGeo.x<.5?.035+.012*abs(z-depth*.5):.05+.016*z)*THICK; vec3 pj=p+pEl*je*thick;
-  sceneW(z<hz?pj:o+d*(z-bk*hz),d);
+  sceneW(z<hz?pj:o+d*((z-bk*hz)*sec),d);
   if(z<hz){ g=gauss(mat,cell); float b1=vn(mat*.9),b2=vn(mat*2.7+11.),b3=vn(mat*7.+5.); A=amp*exp(1.1*(b1-.5)+.9*(b2-.5)+.7*(b3-.5)); at=att;
     float pt=.55*vn(mat*1.5+3.)+.45*vn(mat*4.6+8.); S=spec*(.1+2.1*smoothstep(.25,.85,pt));
     float cl=pGeo.x<.5?.02*exp(-z/(.3*depth)):.028*exp(-z/2.6)+.0035; A+=cl*(.5+vn(vec3(u*9.,z*1.3,time*.25))); Ss=S; id=tid; V=dot(vel,-d); }
@@ -366,7 +466,7 @@ void main(){ vec3 o,d; float u=gl_FragCoord.x/res.x; ray(u,o,d); float z=gl_Frag
     // Only the reflecting surface is visible. Never paint a rib down its entire shadow.
     id=dz<max(depth/res.y*2.,.065)?H.w:0.; float hl=texelFetch(tHit,ivec2(max(L-2,0),0),0).x,hr=texelFetch(tHit,ivec2(min(L+2,int(res.x)-1),0),0).x;
     float sp=pGeo.x<.5?2.*pGeo.y/res.x:2.*pGeo.y/res.x*(pGeo.z+hz); float sl=clamp((hr-hl)/(4.*sp),-14.,14.); float ci=1./sqrt(1.+sl*sl);
-    vec3 sm=o+d*hz; at=.5; 
+    vec3 sm=o+d*(hz*sec); at=.5; 
     if(H.y<1.5){ g=gauss(p,cell); float bp=.3+1.*smoothstep(.22,.8,.5*vn(sm*2.3+2.)+.5*vn(sm*7.)); S=4.*bp*ci*ci*exp(-dz*dz/.0018); A=.9*exp(-dz/.05)+.012*exp(-dz*.6); 
       float n=dz/max(hz,.3); S+=.006*ln(fract(n+.5)-.5,.03/max(hz,.3))*step(.5,n)*step(n,1.5)*ci; }
     else {
@@ -418,14 +518,14 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy),mx=ivec2(res)-1; vec4 s=texelFetch(t
     for(int i=-2;i<=2;i++) for(int j=-3;j<=3;j++){ ivec2 e=c+ivec2(i,int(float(j)*k0*.7)); float R=texelFetch(t0,clamp(e+ivec2(1,0),ivec2(0),mx),0).w,Lf=texelFetch(t0,clamp(e-ivec2(1,0),ivec2(0),mx),0).w,U=texelFetch(t0,clamp(e+ivec2(0,int(k0)),ivec2(0),mx),0).w,Dn=texelFetch(t0,clamp(e-ivec2(0,int(k0)),ivec2(0),mx),0).w;
       float a=(R-Lf)/dx0,b=(U-Dn)/(k0*dz0); gx+=a*a; gz+=b*b; }
     float cc=gz/(gx+gz+1e-6); s.x-=s.w*(1.-mix(.1,1.,cc*cc)); } float st=6.; float a=0.; for(int j=0;j<128;j++){ int y=int(float(j)*st); if(y>=c.y) break; a+=texelFetch(t0,ivec2(c.x,y),0).z-.5; }
-  float dz=st*depth/res.y; float T=exp(-a*dz*freq*.05); T=clamp(T,.02,3.2); o=vec4(s.xy*T,T,0.); }`;
+  float dz=st*depth/res.y; float T=exp(-a*dz*freq*.05); T=clamp(T,.02,3.6); o=vec4(s.xy*T,T,0.); }`;
 
 /* ---------- Pass 4 and 5: point spread function ---------- */
 GLSL.axial = `#version 300 es
 precision highp float; precision highp sampler2D; uniform sampler2D t0; uniform float sig; out vec4 o;
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy),m=textureSize(t0,0)-1; vec2 s=vec2(0); float w=0.; for(int i=-5;i<=5;i++){ float g=exp(-float(i*i)/(2.*sig*sig)); s+=g*texelFetch(t0,clamp(c+ivec2(0,i),ivec2(0),m),0).xy; w+=g*g; } o=vec4(s/sqrt(w),0.,1.); }`;
 GLSL.lateral = `#version 300 es
-precision highp float; precision highp sampler2D; uniform sampler2D t0,tp; uniform vec2 res; uniform vec4 pGeo; uniform float depth,focus,freq,gain,seed,lat,pers,dr; uniform float tgc[6]; out vec4 o;
+precision highp float; precision highp sampler2D; uniform sampler2D t0,tp; uniform vec2 res,contact; uniform vec4 pGeo; uniform float depth,focus,freq,gain,seed,lat,pers,dr; uniform float tgc[6]; out vec4 o;
 uvec3 pcg(uvec3 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return v; }
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy),m=textureSize(t0,0)-1; float z=gl_FragCoord.y/res.y*depth; float away=abs(z-focus)/max(focus,1.);
   float sg=clamp(lat*(.83+.36*away*away+.16*z/depth),.7,4.5);
@@ -437,10 +537,14 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy),m=textureSize(t0,0)-1; float z=gl_Fr
   vec2 s=(sl+sr+texelFetch(t0,c,0).xy)*inversesqrt(1.+2.*wh);
   uvec3 h=pcg(uvec3(c,int(seed))); vec2 u=vec2(h.xy)/4294967295.; float nf=.0012*exp(min(z*freq*.05,3.6)); s+=nf*sqrt(-2.*log(max(u.x,1e-6)))*vec2(cos(6.283*u.y),sin(6.283*u.y));
   float e=.72*length(s)+.14*(length(sl)+length(sr))*inversesqrt(wh); /* spatial compounding */ float k=gl_FragCoord.y/res.y*5.; int a=int(k); float t=mix(tgc[min(a,5)],tgc[min(a+1,5)],fract(k));
-  e+=.25*exp(-z/(.035*max(1.,depth/6.)));
+  float ux=gl_FragCoord.x/res.x;
+  float gapL=contact.x>.001?smoothstep(contact.x,contact.x*.32,ux):0.;
+  float gapR=contact.y>.001?smoothstep(1.-contact.y,1.-contact.y*.32,ux):0.;
+  float gap=max(gapL,gapR);
+  e=e*(1.-gap*.96)+.25*(1.-gap*.88)*exp(-z/(.035*max(1.,depth/6.)))+gap*.04*exp(-z/.12)*u.x;
   // Compress the envelope after beam filtering. Roll off the far field and sector edges.
-  float off=abs(2.*gl_FragCoord.x/res.x-1.);
-  float loss=4.5*smoothstep(.55,1.,z/depth)+smoothstep(.62,1.,off)*mix(1.5,5.,pGeo.x);
+  float off=abs(2.*ux-1.);
+  float loss=4.5*smoothstep(.55,1.,z/depth)+smoothstep(.62,1.,off)*mix(1.5,5.,pGeo.x)+gap*24.;
   float db=20.*log(e+1e-5)/2.302585+gain+t-loss;
   float v=clamp(1.+(db-15.)/dr,0.,1.);
   float pv=texelFetch(tp,c,0).x; o=vec4(mix(v,pv,pers),0.,0.,1.); }`;
@@ -451,32 +555,47 @@ precision highp float; uniform sampler2D t0; uniform float line,h; out vec4 o; v
 
 /* ---------- Pass 7: scan conversion ---------- */
 GLSL.show = `#version 300 es
-precision highp float; precision highp sampler2D; uniform sampler2D t0,t1,tm; uniform vec4 vp; uniform vec4 pGeo; uniform float depth,ppc,color,vmax,tint,mode,sweep,flip; uniform vec4 box; uniform vec2 res; out vec4 o;
+precision highp float; precision highp sampler2D; uniform sampler2D t0,t1,tm; uniform vec4 vp; uniform vec4 pGeo; uniform float depth,ppc,color,power,cmap,vmax,dopBase,tint,mode,sweep,flip; uniform vec4 box; uniform vec2 res; out vec4 o;
 vec3 pal(float i,float kind){
-  if(kind==7.||i==20.||i==38.) return vec3(1.,.27,.22);
-  if(kind==8.||i==25.||i==33.) return vec3(.2,.56,1.);
-  if(i==15.||i==18.) return vec3(1.,.38,.3);
+  if(kind==7.||i==7.||i==20.||i==38.||i==59.) return vec3(1.,.28,.24);
+  if(kind==8.||i==25.||i==33.) return vec3(.22,.58,1.);
+  if(i==15.||i==18.) return vec3(1.,.38,.32);
   if(i==16.||i==19.) return vec3(.28,.68,1.);
-  if(i==24.||i==26.||i==30.||i==58.||kind==12.) return vec3(.19,.93,.86);
-  if(kind==4.||i==5.||i==34.) return vec3(1.,.94,.76);
-  if(i==8.||i==36.||i==39.||i==55.||i==28.||i==10.||(i>=21.&&i<=23.)) return vec3(1.,.78,.24);
-  if(kind>=15.&&kind<=17.) return vec3(.8,.52,1.);
-  if(kind==13.) return vec3(.84,.46,.24);
-  if(kind==1.) return vec3(.83,.45,.36);
-  return vec3(.39,.81,.71);
+  if(i==24.||i==26.||i==30.||i==58.||kind==12.) return vec3(.20,.94,.88);
+  if(kind==4.||i==5.||i==34.||i==41.||i==49.) return vec3(1.,.94,.76);
+  if(i==6.||i==8.||i==36.||i==39.||i==55.||i==28.||i==10.||(i>=21.&&i<=23.)) return vec3(1.,.80,.26);
+  if(i==43.||(kind>=15.&&kind<=17.)) return vec3(.82,.54,1.);
+  if(kind==13.) return vec3(.86,.48,.26);
+  if(kind==1.) return vec3(.84,.46,.38);
+  return vec3(.38,.82,.72);
 }
-float tone(float v){ v=clamp(v,0.,1.); return pow(v,1.85); }
+float tone(float v){ v=clamp(v,0.,1.); float g=pow(v,1.82); return mix(g,g*g*(3.-2.*g),.22); }
+vec3 chroma(float g){
+  if(cmap>1.5) return vec3(pow(g,.92)*1.05,g*.96,pow(g,1.14)*.80);
+  if(cmap>.5) return vec3(g);
+  return vec3(g*.95,g*.99,min(1.,g*1.04+.012*smoothstep(.15,.7,g)));
+}
 void main(){ vec2 f=gl_FragCoord.xy-vp.xy; 
-  if(mode>.5){ vec2 q=vec2(f.x/vp.z,1.-f.y/vp.w); float g=tone(texture(tm,q).x); float gap=q.x-sweep; if(gap>0.&&gap<.015) g=0.; o=vec4(vec3(g),1.); return; }
+  if(mode>.5){ vec2 q=vec2(f.x/vp.z,1.-f.y/vp.w); float g=tone(texture(tm,q).x); float gap=q.x-sweep; if(gap>0.&&gap<.015) g=0.; o=vec4(chroma(g),1.); return; }
   float x=(f.x-vp.z*.5)/ppc,y=(vp.w-f.y)/ppc-.0; vec2 uv;
-  if(pGeo.x<.5){ uv=vec2(x/pGeo.y*.5+.5,y/depth); }
+  if(pGeo.x<.5){ uv=vec2((x-y*pGeo.w)/pGeo.y*.5+.5,y/depth); }
   else { float sg=pGeo.z*cos(pGeo.y); vec2 q=vec2(x,y+sg); float r=length(q),a=atan(q.x,q.y); uv=vec2(a/pGeo.y*.5+.5,(r-pGeo.z)/depth); }
   if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){ o=vec4(0.,0.,0.,1.); return; }
   float e=min(min(uv.x,1.-uv.x)*res.x*.5,1.);
-  float g=tone(texture(t0,uv).x)*e; vec3 c=vec3(g)*vec3(.97,.99,1.);
+  float g=tone(texture(t0,uv).x)*e; vec3 c=chroma(g);
   ivec2 ti=min(ivec2(uv*res),ivec2(res)-1); 
-  if(color>.5&&uv.x>box.x&&uv.x<box.z&&uv.y>box.y&&uv.y<box.w){ vec2 px=1.5/res; float v=0.,n=0.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){ v+=texture(t1,uv+vec2(i,j)*px).x; } v/=9.; 
-    if(abs(v)>vmax*.07&&g<.62){ float k=v/vmax; k=mod(k+1.,2.)-1.; float a=abs(k); vec3 cc=k>0.?mix(vec3(.45,0.,0.),vec3(1.,.82,.2),a):mix(vec3(0.,.05,.5),vec3(.3,.9,1.),a); o=vec4(cc,1.); return; } }
+  if(color>.5&&uv.x>box.x&&uv.x<box.z&&uv.y>box.y&&uv.y<box.w){ vec2 px=1.35/res; float v=0.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){ v+=texture(t1,uv+vec2(i,j)*px).x; } v/=9.; 
+    vec4 ct=texelFetch(t1,ti,0); float cid=ct.y,ck=ct.w;
+    bool patent=cid!=39.&&(ck==7.||ck==8.||cid==15.||cid==16.||cid==18.||cid==19.||cid==20.||cid==25.||cid==33.||cid==56.);
+    float thr=power>.5?vmax*.035:vmax*.065;
+    float pMag=abs(v);
+    if(power>.5&&patent&&g<.46){ float flowBase=ck==7.?vmax*.56:vmax*.36; vec2 sc=floor(uv*vec2(88.,130.)); float spk=fract(sin(dot(sc,vec2(127.1,311.7)))*43758.5453); float edgeFade=smoothstep(.46,.08,g); pMag=max(pMag,flowBase*edgeFade*(.76+.24*spk)); }
+    float wF=smoothstep(thr,thr*1.65,pMag)*smoothstep(.68,.48,g);
+    if(wF>.01){ vec3 cc;
+      if(power>.5){ float p=clamp(pMag/(vmax*.72),0.,1.); cc=mix(mix(vec3(.42,.05,0.),vec3(.98,.38,.03),smoothstep(0.,.55,p)),vec3(1.,.92,.42),smoothstep(.45,1.,p)); }
+      else { float topV=vmax*(1.-dopBase),botV=-vmax*(1.+dopBase),vw=mod(v-botV,2.*vmax)+botV;
+        cc=vw>=0.?mix(vec3(.48,0.,0.),vec3(1.,.84,.22),clamp(vw/max(topV,1.),0.,1.)):mix(vec3(0.,.06,.54),vec3(.28,.90,1.),clamp(-vw/max(-botV,1.),0.,1.)); }
+      c=mix(c,cc,wF*.94); } }
   if(tint>.5){
     vec4 tissue=texelFetch(t1,ti,0); float id=tissue.y;
     if(id>2.&&id!=40.&&id!=32.){
@@ -485,7 +604,10 @@ void main(){ vec2 f=gl_FragCoord.xy-vp.xy;
       vec4 nearIds=vec4(texture(t1,uv+vec2(stepUV.x,0.)).y,texture(t1,uv-vec2(stepUV.x,0.)).y,
                         texture(t1,uv+vec2(0.,stepUV.y)).y,texture(t1,uv-vec2(0.,stepUV.y)).y);
       float coverage=dot(vec4(equal(nearIds,vec4(id))),vec4(.25));
-      c=mix(c,pal(id,tissue.w)*(.66+.62*g),(tissue.w==1.?.2:.48)*coverage);
+      float edge=coverage>.1&&coverage<.9?1.:0.;
+      vec3 colT=pal(id,tissue.w);
+      c=mix(c,colT*(.68+.62*g),(tissue.w==1.?.22:.50)*coverage);
+      c=mix(c,colT*1.25,.28*edge);
     }
   }
   o=vec4(c,1.); }`;

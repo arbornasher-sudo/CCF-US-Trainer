@@ -3,9 +3,9 @@ const N=a=>V3.norm(a);
 const ves=(name,art,a,d,r,o={})=>({name,art,a,d:N(d),r:Array.isArray(r)?r:[r,r],b:o.b||[0,0],t:o.t||[-30,30],comp:art?0:(o.comp??1),v:o.v??(art?55:14),clot:o.clot,target:o.target});
 const flat=()=>0;
 /* Pressure moves tissue toward the probe by up to c cm, mostly in the first L cm. warp is the size of the natural unevenness of layers. */
-const TISSUE={phantom:{warp:0,wl:1,c:.25,L:1.5,thick:.6},ij:{warp:.045,wl:1.3,c:.5,L:1.1},subclav:{warp:.04,wl:1.4,c:.35,L:1.2},femoral:{warp:.055,wl:1.5,c:.6,L:1.3},radial:{warp:.011,wl:.5,c:.09,L:.25,thick:.35},axillary:{warp:.05,wl:1.4,c:.55,L:1.2},lung:{warp:.03,wl:1.6,c:.2,L:1.5},ruq:{warp:.03,wl:1.7,c:.2,L:1.5},luq:{warp:.03,wl:1.7,c:.2,L:1.5},pelvis:{warp:.03,wl:1.7,c:.5,L:2.2},heart:{warp:.045,wl:1.7,c:.25,L:1.5}};
+const TISSUE={phantom:{warp:0,wl:1,c:.25,L:1.5,thick:.6},ij:{warp:.045,wl:1.3,c:.5,L:1.1},subclav:{warp:.04,wl:1.4,c:.35,L:1.2},femoral:{warp:.055,wl:1.5,c:.6,L:1.3},radial:{warp:.011,wl:.5,c:.09,L:.25,thick:.35},axillary:{warp:.05,wl:1.4,c:.55,L:1.2},piv:{warp:.018,wl:.7,c:.18,L:.45,thick:.55},aorta:{warp:.035,wl:1.8,c:.45,L:2.2},lung:{warp:.03,wl:1.6,c:.2,L:1.5},ruq:{warp:.03,wl:1.7,c:.2,L:1.5},luq:{warp:.03,wl:1.7,c:.2,L:1.5},pelvis:{warp:.03,wl:1.7,c:.5,L:2.2},heart:{warp:.045,wl:1.7,c:.25,L:1.5}};
 /* body.fat adds that many cm of fat under the skin: a thin slice of the scene just below the skin is stretched to hold it. */
-const body={fat:0}, fatLayer=k=>k==='radial'?[body.fat,.08,.04]:[body.fat,.16,.1];
+const body={fat:0}, fatLayer=k=>k==='radial'?[body.fat,.08,.04]:k==='piv'?[body.fat,.1,.06]:[body.fat,.16,.1];
 const squash=(k,press,z)=>{ const t=TISSUE[k],[f,a,h]=fatLayer(k); z+=press*t.c*(1-Math.exp(-z/t.L)); return f<=0||z<a?z:z<a+h+f?a+(z-a)*h/(h+f):z-f; };
 const unsquash=(k,press,z)=>{ let lo=0,hi=z+body.fat; for(let i=0;i<24;i++){ const m=(lo+hi)/2; if(squash(k,press,m)<z) lo=m; else hi=m; } return (lo+hi)/2; };
 /* Patients for the needle lessons. fat in cm; vein and art scale the vessels; move shifts a vessel; clot fills the target vein. */
@@ -31,6 +31,10 @@ const SCENES={
  axillary:{probe:'linear',half:1.9,depth:4,maxD:7,range:[-3.2,3,-3,4],pose:{x:1.1,y:-.4,rot:-10,tilt:0,rock:0},skin:flat,edges:['Anterior','Posterior'],
   vessels:[ves('Axillary artery',1,[0,0,1.6],[-.03,-1,.0],.31,{v:70,target:1}),ves('Axillary vein',0,[.74,0,1.3],[-.03,1,.02],[.46,.36],{comp:1}),ves('Basilic vein',0,[1.55,0,.95],[-.1,1,.05],[.2,.15],{comp:1.05})],
   solid:p=>solidAt('axillary',p)},
+ piv:{probe:'linear',half:1.6,depth:2.5,maxD:5,range:[-2.6,2.6,-3.5,4.5],pose:{x:.6,y:.2,rot:8,tilt:0,rock:0},skin:flat,edges:['Radial','Ulnar'],
+  vessels:[ves('Cephalic vein',0,[0,0,.58],[.02,1,.02],[.22,.17],{target:1,comp:1.1,v:8}),ves('Basilic vein',0,[1.05,0,.72],[-.03,1,.02],[.20,.15],{comp:1.1,v:9}),ves('Brachial artery',1,[-.58,0,1.34],[-.02,-1,0],.21,{v:52}),ves('Brachial vein',0,[-.95,0,1.38],[0,1,0],[.17,.12],{comp:1.05,v:10})],
+  solid:p=>p[2]>2.25?'bone':null},
+ aorta:{probe:'curved',half:.56,rad:5,depth:16,maxD:22,range:[-6,6,-6,6],pose:{x:.2,y:1.0,rot:0,tilt:0,rock:0},skin:flat,edges:['Right','Left'],vessels:[]},
  lung:{probe:'curved',half:.52,rad:5,depth:10,maxD:20,range:[-7,7,-7,11],pose:{x:2.4,y:8.6,rot:-90,tilt:0,rock:0},skin:(x,y)=>skinAt(ANAT.lung.skin,x,y),edges:['Head','Feet'],vessels:[]},
  ruq:{probe:'curved',half:.56,rad:5,depth:15,maxD:22,range:[-7,7,-10,9],pose:{x:-1.2,y:-1.2,rot:-90,tilt:0,rock:0},skin:(x,y)=>skinAt(ANAT.ruq.skin,x,y),edges:['Head','Feet'],vessels:[]},
  luq:{probe:'curved',half:.56,rad:5,depth:14,maxD:22,range:[-7,7,-10,9],pose:{x:.4,y:-1,rot:-90,tilt:0,rock:0},skin:(x,y)=>skinAt(ANAT.luq.skin,x,y),edges:['Head','Feet'],vessels:[]},
@@ -68,15 +72,48 @@ const HEARTS={
  dry:{name:'Hypovolaemia',hr:116,ef:.76,r:1.75,th:1.05,rv:.82,ivc:.95,col:.95,vti:12,plr:.28,mo:1},
  lvf:{name:'Severe LV systolic failure',hr:98,ef:.2,r:3.05,th:.8,rv:1.08,ivc:2.6,col:.15,vti:9,plr:.02,mo:.42,la:1.2},
  rvf:{name:'Acute right heart strain',hr:112,ef:.66,r:1.95,th:.9,rv:1.42,ivc:2.5,col:.12,vti:11,plr:.02,mo:.9,flat:1,rvfn:.35},
- tamp:{name:'Pericardial effusion with tamponade',hr:122,ef:.66,r:1.85,th:1,rv:.8,ivc:2.5,col:.08,vti:10,plr:.08,mo:.95,eff:1.5}};
+ tamp:{name:'Pericardial effusion with tamponade',hr:122,ef:.66,r:1.85,th:1,rv:.8,ivc:2.5,col:.08,vti:10,plr:.08,mo:.95,eff:1.5},
+ pleff:{name:'Left pleural effusion (PLAX)',hr:84,ef:.6,r:2.35,th:.9,rv:1,ivc:1.7,col:.55,vti:19,plr:.05,mo:1,pleff:1.15}};
 /* Lung patients: slide in cm, b is the share of B-line bins filled. */
 const LUNGS={
  normal:{name:'Normal aerated lung',slide:1,b:.05,ptx:-99,eff:0,con:0},
  ptx:{name:'Pneumothorax with lung point',slide:1,b:.05,ptx:4.6,eff:0,con:0},
  b:{name:'Interstitial syndrome',slide:.9,b:.62,ptx:-99,eff:0,con:0},
  eff:{name:'Pleural effusion',slide:.8,b:.12,ptx:-99,eff:.8,con:0},
+ effc:{name:'Complex effusion (plankton)',slide:.8,b:.14,ptx:-99,eff:.95,con:0,plank:1},
  con:{name:'Consolidation',slide:.5,b:.25,ptx:-99,eff:0,con:1},
+ subq:{name:'Subcutaneous emphysema',slide:1,b:.05,ptx:-99,eff:0,con:0,subq:1},
  apnea:{name:'No ventilation of this lung',slide:0,b:.05,ptx:-99,eff:0,con:0,pulse:1}};
+
+/* Abdominal aorta patients (r = outer radius in cm). */
+const AORTAS={
+ normal:{name:'Normal aorta (2.0 cm)',r:1.0,clot:0,gas:.78},
+ ectasia:{name:'Aortic ectasia (2.8 cm)',r:1.4,clot:0,gas:.72},
+ aaa:{name:'Abdominal aortic aneurysm (4.6 cm)',r:2.3,clot:.38,gas:.72},
+ large:{name:'Large AAA with thrombus (6.2 cm)',r:3.1,clot:.52,gas:.65}};
+const AVIEWS={
+ trans:{short:'Aorta, transverse (across)',pose:{x:0,y:0,rot:0,tilt:0,rock:0},depth:16},
+ long:{short:'Aorta, long axis (lengthwise)',pose:{x:.7,y:0,rot:-90,tilt:0,rock:0},depth:16}};
+/* Bladder volume patients. */
+const BLADDERS={
+ low:{name:'Low volume (~90 mL)',fill:.56,ml:90},
+ mod:{name:'Moderate volume (~270 mL)',fill:.88,ml:270},
+ full:{name:'Urinary retention (~620 mL)',fill:1.16,ml:620}};
+/* DVT 2-point compression patients (on femoral anatomy). */
+const DVTS={
+ normal:{name:'No clot (veins compress fully)',clotAt:null},
+ cfv:{name:'Common femoral vein DVT',clotAt:'Common femoral vein'},
+ fv:{name:'Distal femoral vein DVT',clotAt:'Femoral vein'},
+ gsv:{name:'Saphenofemoral junction clot',clotAt:'Great saphenous vein'}};
+/* Integrated RUSH / Shock capstone patients. */
+const SHOCKS={
+ hypo:{name:'Hypovolaemic shock (bleeding)',heart:'dry',lung:'normal',trauma:'liver',vignette:'58-year-old after a fall. BP 76/44, HR 122, cool skin, tender right abdomen.'},
+ cardio:{name:'Cardiogenic shock (LV failure)',heart:'lvf',lung:'b',trauma:'neg',vignette:'71-year-old with chest tightness and crackles. BP 82/54, HR 104, SpO2 89%.'},
+ pe:{name:'Obstructive shock (massive PE)',heart:'rvf',lung:'normal',trauma:'neg',vignette:'64-year-old after knee surgery with sudden breathlessness. BP 78/48, HR 118, SpO2 88%.'},
+ tamp:{name:'Obstructive shock (tamponade)',heart:'tamp',lung:'normal',trauma:'heart',vignette:'52-year-old with muffled heart sounds and raised neck veins. BP 74/52, HR 128.'},
+ ptx:{name:'Obstructive shock (tension PTX)',heart:'dry',lung:'ptx',trauma:'ptx',vignette:'36-year-old with sudden chest pain after a central line. BP 72/40, HR 132, quiet right chest.'},
+ sepsis:{name:'Distributive shock (sepsis)',heart:'normal',lung:'con',trauma:'neg',vignette:'69-year-old with fever 39.2 °C and cough. BP 78/42, HR 116, warm peripheries.'}};
+const RWINDOWS={heart:'Heart (Pump)',lung:'Lung',ruq:'Right flank',pelvis:'Pelvis'};
 
 /* Trauma patients. ruq, luq and pelvis are how much free fluid shows in each window (0 to 1), chest is blood above the right diaphragm. */
 const TRAUMA={
@@ -91,21 +128,29 @@ const FLANK={ruq:1,luq:1,pelvis:1};
 
 const bump=(x,a,b)=>x<=a||x>=b?0:Math.sin(Math.PI*(x-a)/(b-a))**2, sm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 /* Running physiology. Integrates phases so changing rate never jumps. */
-class Phys{ constructor(){this.c=0;this.r=0;this.sn=0;this.plr=0}
- step(dt,hr,rr,sniff,legs){ this.c=(this.c+dt*hr/60)%1; this.r=(this.r+dt*rr/60)%1; this.sn=Math.max(0,this.sn-dt/1.4); this.plr+=clamp((legs?1:0)-this.plr,-dt/6,dt/6); }
+class Phys{ constructor(){this.c=0;this.r=0;this.sn=0;this.val=0;this.flush=0;this.plr=0}
+ step(dt,hr,rr,sniff,legs){ this.c=(this.c+dt*hr/60)%1; this.r=(this.r+dt*rr/60)%1; this.sn=Math.max(0,this.sn-dt/1.4); this.val=Math.max(0,this.val-dt/3.5); if(this.flush>0){this.flush+=dt;if(this.flush>5.5)this.flush=0;} this.plr+=clamp((legs?1:0)-this.plr,-dt/6,dt/6); }
  breath(){ const q=.5-.5*Math.cos(this.r*2*Math.PI); return this.sn>0?Math.max(q*.4,Math.sin(this.sn*Math.PI)):q; }
  pulse(){ const c=this.c; return c<.1?0:sm(.1,.2,c)*(1-sm(.24,.62,c))+.16*bump(c,.42,.66); }
+ artPulse(periph){ const c=this.c; if(!periph) return .22+this.pulse(); return .04+1.12*bump(c,.09,.33)-.32*bump(c,.32,.48)+.24*bump(c,.46,.70); }
  ecg(c=this.c){ return .12*bump(c,.86,.98)+1*bump(c,.015,.055)-.22*bump(c,.05,.085)-.12*bump(c,0,.02)+.25*bump(c,.24,.44); }
  heart(h){ const rs=60/h.hr,ej=clamp(.413-.0017*h.hr,.18,.32)/rs,s0=.08,s1=s0+ej,c=this.c,ps=clamp((c-s0)/ej,0,1);
   const k=c<s1?sm(0,1,ps):1-sm(s1,s1+.16/rs,c), LS=.17*Math.min(1.1,h.ef/.6),FS=1-Math.sqrt((1-h.ef)/(1-LS)),R=h.r*(1-FS*k);
   const vol=(h.r+h.th)**2-h.r**2,th=Math.sqrt(R*R+vol*(1+.12*k))-R, e0=s1+.09/rs,e1=Math.min(e0+.2/rs,.84),mo=h.mo*Math.max(bump(c,e0,e1)**.6,.8*bump(c,.84,1.02)**.6,c>e0&&c<.98?.28:0);
   const lift=1+(h.plr||0)*this.plr, vpk=h.vti*lift/(ej*rs*.637), q=c>s0&&c<s1?Math.sin(Math.PI*ps):0, br=this.breath(), rvk=(h.rvfn??1)*k;
   const ivcMax=(h.ivc+(this.plr*.25))*.5, ivcR=ivcMax*(1-h.col*(this.sn>0?br:br*.55));
-  const P=new Float32Array(32); P.set([k,R,th,4.1-(h.ef<.3?.5:1.3)*k,h.rv*(1-.16*rvk),(h.flat||0)*(1-.35*k),h.eff||0,mo,c>s0&&c<s1?1:0,mo>.2?Math.min(1,mo*1.1):0,4-(h.rvfn?.8:2.1)*k,Math.max(.05,ivcR),br,mo*70,vpk*q,(h.la||1)*(1+.07*k),h.eff?bump(c,e0-.04,e0+.32):0,h.r,Math.max(.25,ivcMax*1.15*(1-.3*h.col*br))]);
+  const fRA=this.flush>0?sm(.05,.65,this.flush)*(1-sm(2.8,5.2,this.flush)):0, fRV=this.flush>0?sm(.45,1.2,this.flush)*(1-sm(3.2,5.4,this.flush)):0;
+  const P=new Float32Array(32); P.set([k,R,th,4.1-(h.ef<.3?.5:1.3)*k,h.rv*(1-.16*rvk),(h.flat||0)*(1-.35*k),h.eff||0,mo,c>s0&&c<s1?1:0,mo>.2?Math.min(1,mo*1.1):0,4-(h.rvfn?.8:2.1)*k,Math.max(.05,ivcR),br,mo*70,vpk*q,(h.la||1)*(1+.07*k),h.eff?bump(c,e0-.04,e0+.32):0,h.r,Math.max(.25,ivcMax*1.15*(1-.3*h.col*br)),fRA,fRV,h.pleff||0]);
   this.now={ivcMax:ivcMax*2,vti:h.vti*lift,epss:1}; return P; }
- lung(l){ const b=this.breath(),P=new Float32Array(32); P.set([l.slide*(b-.5)*1.5+(l.pulse?.06*this.pulse():0),l.b,l.ptx<-90?-99:l.ptx+(b-.5)*1.4,l.eff,l.con,b*(l.slide?1:0),0,0,l.plank||0]); return P; }
- fast(t,key){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0]); return P; }
- vessels(sc,press,big,key){ const pu=this.pulse(),b=this.breath(); return sc.vessels.map((v,i)=>{ let[rx,rz]=v.r,vel=v.v; if(v.art){const k=1+(v.weak?.025:.07)*pu;rx*=k;rz*=k*(1-.12*press);vel*=.18+pu} else { const f=(big?1.22:1)*(1-(v.resp||.12)*b),k=clamp(1-v.comp*sm(.12,.72,press),.04,1); rx*=f*(1+.22*(1-k)); rz*=f*k; vel*=(.75+.5*b)*k; } return{...v,a:[v.a[0],v.a[1],unsquash(key,press,v.a[2])],i,rx,rz,v:vel,id:60+i}; }); }
+ lung(l){ const b=this.breath(),P=new Float32Array(32); P.set([l.slide*(b-.5)*1.5+(l.pulse?.06*this.pulse():0),l.b,l.ptx<-90?-99:l.ptx+(b-.5)*1.4,l.eff,l.con,b*(l.slide?1:0),0,l.subq||0,l.plank||0]); return P; }
+ fast(t,key,opts={}){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0,opts.bladderFill||0,opts.female?1:0]); return P; }
+ aorta(a){ const P=new Float32Array(32); P.set([a.r,a.clot||0,this.pulse(),this.breath(),a.gas??.75]); return P; }
+ vessels(sc,press,big,key,opts={}){ const pu=this.pulse(),ap=this.artPulse(key!=='ij'&&key!=='phantom'),b=this.breath(),val=this.val>0?(.45+.55*sm(0,.12,1-this.val))*sm(0,.32,this.val):0;
+  return sc.vessels.map((v,i)=>{ let[rx,rz]=v.r,vel=v.v,ax=v.a[0],ay=v.a[1],az=v.a[2];
+   if(!v.art&&opts.headTurn&&key==='ij'&&v.name==='Internal jugular vein'){ ax-=.58; az-=.14; }
+   if(v.art){const k=1+(v.weak?.025:.07)*pu;rx*=k;rz*=k*(1-.12*press);vel*=ap}
+   else { const f=(big?1.22:1)*(1+.22*val)*(1-(v.resp||.12)*b),k=clamp(1-v.comp*sm(.12,.72,press),.04,1); rx*=f*(1+.22*(1-k)); rz*=f*k; vel*=(.75+.5*b)*(1-.45*val)*k; }
+   return{...v,a:[ax,ay,unsquash(key,press,az)],i,rx,rz,v:vel,id:60+i}; }); }
 }
 const nameOf=(id,sm=window.__sim)=>id>=100?ANAT[sm.key]?.names[id-100]?.[0]||'':id>=60?sm.vs[id-60]?.name||'':NAMES[id]||'';
-const NAMES={1:'Skin',2:'Fat',3:'Muscle',4:'Fascia',5:'Bone surface',8:'Nerve',9:'Tendon',10:'Pleura and lung',11:'Thyroid',12:'Trachea',13:'Liver',14:'LV wall',15:'Left ventricle',16:'Right ventricle',17:'RV wall',18:'Left atrium',19:'Right atrium',20:'Aortic root',21:'Mitral valve',22:'Tricuspid valve',23:'Aortic valve',24:'Pericardial effusion',25:'Inferior vena cava',26:'Pleural effusion',27:'Consolidated or collapsed lung',28:'Diaphragm',29:'Kidney',30:'Fluid-filled cyst',31:'Stone',32:'Phantom gel',33:'Hepatic vessel',34:'Needle or wire',35:'Lymph node',36:'Papillary muscle',37:'Interventricular septum',38:'Descending aorta',39:'Thrombus',40:'Connective tissue',41:'Spine',42:'Bowel or stomach gas',44:'Solid mass',45:'Wire target',46:'Clavicle',47:'Inguinal ligament',48:'Femoral head',49:'Radius',50:'Humerus',51:'Rib',52:'Sternum',53:'Costal cartilage',54:'Pericardium',55:'Flexor carpi radialis tendon',56:'Pulmonary artery',57:'Pulmonary valve',58:'Free fluid'};
+const NAMES={1:'Skin',2:'Fat',3:'Muscle',4:'Fascia',5:'Bone surface',6:'Subcutaneous air',7:'Superior mesenteric artery',8:'Nerve',9:'Tendon',10:'Pleura and lung',11:'Thyroid',12:'Trachea',13:'Liver',14:'LV wall',15:'Left ventricle',16:'Right ventricle',17:'RV wall',18:'Left atrium',19:'Right atrium',20:'Aortic root',21:'Mitral valve',22:'Tricuspid valve',23:'Aortic valve',24:'Pericardial effusion',25:'Inferior vena cava',26:'Pleural effusion',27:'Consolidated or collapsed lung',28:'Diaphragm',29:'Kidney',30:'Fluid-filled cyst',31:'Stone',32:'Phantom gel',33:'Hepatic vessel',34:'Needle or wire',35:'Lymph node',36:'Papillary muscle',37:'Interventricular septum',38:'Descending aorta',39:'Thrombus',40:'Connective tissue',41:'Spine',42:'Bowel or stomach gas',43:'Uterus',44:'Solid mass',45:'Wire target',46:'Clavicle',47:'Inguinal ligament',48:'Femoral head',49:'Radius',50:'Humerus',51:'Rib',52:'Sternum',53:'Costal cartilage',54:'Pericardium',55:'Flexor carpi radialis tendon',56:'Pulmonary artery',57:'Pulmonary valve',58:'Free fluid',59:'Abdominal aorta'};

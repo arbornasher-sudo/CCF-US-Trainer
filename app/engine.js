@@ -11,7 +11,7 @@ class Engine{
     this.par=gl.getExtension('KHR_parallel_shader_compile'); this.progs={}; this.scenes={};
     const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
     for(const k of['atten','axial','lateral','mcol','show']) this.progs[k]=this.start(GLSL[k]);
-    this.size(224,512); this.f=0; this.fresh=true;
+    this.size(288,576); this.f=0; this.fresh=true;
   }
   start(fs){ const gl=this.gl,p=gl.createProgram(),mk=(t,s)=>{const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);gl.attachShader(p,h);return h};
     const v=mk(gl.VERTEX_SHADER,GLSL.quad),f=mk(gl.FRAGMENT_SHADER,fs); gl.bindAttribLocation(p,0,'a'); gl.linkProgram(p); return{p,v,f,u:null}; }
@@ -46,7 +46,7 @@ class Engine{
     const f=lin?gl.LINEAR:gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,f); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,f); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE); return t; }
   fb(...ts){ const gl=this.gl,f=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,f); ts.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0)); gl.drawBuffers(ts.map((_,i)=>gl.COLOR_ATTACHMENT0+i)); return f; }
   size(w,h){ const gl=this.gl; if(this.T) for(const t of Object.values(this.T)) gl.deleteTexture(t); if(this.F) for(const f of Object.values(this.F)) gl.deleteFramebuffer(f);
-    this.W=w; this.H=h; const T=this.T={hit:this.tex(w,1),a:this.tex(w,h),b:this.tex(w,h),at:this.tex(w,h),ax:this.tex(w,h),i0:this.tex(w,h,1),i1:this.tex(w,h,1),m:this.tex(700,h,1)};
+    this.W=w; this.H=h; this._ids=new Float32Array(w*h*4); this._px=new Float32Array(4); const T=this.T={hit:this.tex(w,1),a:this.tex(w,h),b:this.tex(w,h),at:this.tex(w,h),ax:this.tex(w,h),i0:this.tex(w,h,1),i1:this.tex(w,h,1),m:this.tex(700,h,1)};
     this.F={hit:this.fb(T.hit),ab:this.fb(T.a,T.b),at:this.fb(T.at),ax:this.fb(T.ax),i0:this.fb(T.i0),i1:this.fb(T.i1),m:this.fb(T.m)}; this.fresh=true; }
   run(o,fb,vp,U,tex={},vol={}){ const gl=this.gl; gl.useProgram(o.p); gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.viewport(...vp); let n=0;
     for(const k in tex) if(o.u[k]){ gl.activeTexture(gl.TEXTURE0+n); gl.bindTexture(gl.TEXTURE_2D,tex[k]); gl.uniform1i(o.u[k][0],n++); }
@@ -59,20 +59,20 @@ class Engine{
       const flat=(fn)=>{const a=new Float32Array(36);vs.forEach((v,i)=>a.set(fn(v),i*4));return a};
       const U={pPos:b.o,pLat:b.l,pAx:b.a,pEl:b.e,pGeo:S.geo,depth:S.depth,time:S.time,press:S.press,freq:S.freq,res:[W,H],P:S.P,nV:vs.length,vA:flat(v=>[...v.a,v.t[0]]),vD:flat(v=>[...v.d,v.t[1]]),vB:flat(v=>[...v.b,v.rx,v.rz]),vK:flat(v=>[v.art?1:0,v.clot?1:0,v.v,v.id]),
         tent:S.tent||[0,0,0,0],tentDir:S.tentDir||[0,0,1],nA:S.needle?S.needle.a:[0,0,-50],nB:S.needle?S.needle.b:[0,0,-50],nOn:S.needle?1:0,jA:S.needle?S.needle.a:[0,0,-50],jB:S.needle?S.needle.b:[0,0,-50],jD:S.tug||[0,0,0],puls:S.puls||0,fatL:S.fatL||[0,0,1],wP:S.wire||new Float32Array(18),nW:S.wire?6:0,slice:S.slice,
-        focus:S.focus,gain:S.gain,seed:this.f%100000,lat:S.lat,pers:this.fresh?0:S.pers,dr:S.dr,tgc:S.tgc,sig:S.ax};
+        focus:S.focus,gain:S.gain,seed:this.f%100000,lat:S.lat,pers:this.fresh?0:S.pers,dr:S.dr,tgc:S.tgc,sig:S.ax,contact:S.contact||[0,0]};
       const A=ANAT[S.scene],vol=A?{aL:A.tL,aD:A.tD,...(A.hA?{hA:A.hA,hB:A.hB}:{}),...(A.aF?{aF:A.aF}:{})}:{}; if(A) Object.assign(U,A.u); const flatT=A?.aP?{aP:A.aP}:{}; this.run(sc.hit,F.hit,[0,0,W,1],U,flatT,vol); this.run(sc.shade,F.ab,[0,0,W,H],U,{tHit:T.hit,...flatT},vol);
       this.run(P.atten,F.at,[0,0,W,H],U,{t0:T.a}); this.run(P.axial,F.ax,[0,0,W,H],U,{t0:T.at});
       const i=this.f&1; this.cur=i?T.i1:T.i0; this.run(P.lateral,i?F.i1:F.i0,[0,0,W,H],U,{t0:T.ax,tp:i?T.i0:T.i1}); this.fresh=false;
       if(S.mode==='m'){ const x=Math.floor(S.sweep*700); let from=this.mx??x; if(from>x) from=0; this.mx=x; this.run(P.mcol,F.m,[from,0,Math.max(1,x-from+1),H],{line:S.mline,h:H},{t0:this.cur}); } else this.mx=null;
     }
-    const c=this.cv,show=(vp,m)=>this.run(P.show,null,vp,{vp,pGeo:S.geo,depth:S.depth,ppc:S.ppc,color:S.color?1:0,vmax:S.vmax,tint:S.tint?1:0,mode:m,sweep:S.sweep,box:S.box,res:[W,H]},{t0:this.cur,t1:T.b,tm:T.m});
+    const c=this.cv,show=(vp,m)=>this.run(P.show,null,vp,{vp,pGeo:S.geo,depth:S.depth,ppc:S.ppc,color:S.color?1:0,power:S.power?1:0,cmap:S.cmap||0,vmax:S.vmax,dopBase:S.dopBase||0,tint:S.tint?1:0,mode:m,sweep:S.sweep,box:S.box,res:[W,H]},{t0:this.cur,t1:T.b,tm:T.m});
     gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,c.width,c.height); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
     show(S.vp,0); if(S.mode==='m') show(S.vm,1);
   }
   clearM(){ const gl=this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER,this.F.m); gl.viewport(0,0,700,this.H); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); this.mx=null; }
-  ids(){ const gl=this.gl,o=new Float32Array(this.W*this.H*4); gl.bindFramebuffer(gl.FRAMEBUFFER,this.F.ab); gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0,0,this.W,this.H,gl.RGBA,gl.FLOAT,o); return o; }
+  ids(){ const gl=this.gl,o=this._ids||(this._ids=new Float32Array(this.W*this.H*4)); gl.bindFramebuffer(gl.FRAMEBUFFER,this.F.ab); gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0,0,this.W,this.H,gl.RGBA,gl.FLOAT,o); return o; }
   probe(u,v){ // tissue id and flow under a beam-space point
-    const gl=this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER,this.F.ab); gl.readBuffer(gl.COLOR_ATTACHMENT1); const o=new Float32Array(4); gl.readPixels(clamp(Math.floor(u*this.W),0,this.W-1),clamp(Math.floor(v*this.H),0,this.H-1),1,1,gl.RGBA,gl.FLOAT,o); return{v:o[0],id:Math.round(o[1]),reflector:Math.round(o[2])}; }
+    const gl=this.gl,o=this._px||(this._px=new Float32Array(4)); gl.bindFramebuffer(gl.FRAMEBUFFER,this.F.ab); gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(clamp(Math.floor(u*this.W),0,this.W-1),clamp(Math.floor(v*this.H),0,this.H-1),1,1,gl.RGBA,gl.FLOAT,o); return{v:o[0],id:Math.round(o[1]),reflector:Math.round(o[2])}; }
 }
 
 /* Probe pose <-> axes. rot turns about the skin normal, tilt fans the plane, rock heels along the footprint. Degrees. */
