@@ -5,6 +5,7 @@ fs.mkdirSync('out',{recursive:true});
 // [script, argument, text that must appear in the output]
 const line=['END 7 of 7','"clean":true'];
 const jobs=[
+  ['coach.js','',['coach ok']],
   ['viewer.js','',['Viewer checks passed']],
   ['lesson.js','basics',['END 9 of 9']],
   ['lesson.js','ij',line],['lesson.js','subclavian',line],['lesson.js','subclavianshort',line],

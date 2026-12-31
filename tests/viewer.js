@@ -26,6 +26,7 @@ const BASE=process.env.BASE||'http://localhost:8123';
       __t.refresh();
     });
     await p.waitForFunction(()=>__t.sim.eng.probe(.6,.42).id===60);
+    await p.tap('[data-mtab=scanner]');
     await p.tap('#tint'); await p.tap('#freeze');
     await p.waitForFunction(()=>document.querySelector('#ov').getAttribute('aria-label').includes('Internal jugular vein'));
     assert.match(await p.getAttribute('#ov','aria-label'),/Common carotid artery/);
