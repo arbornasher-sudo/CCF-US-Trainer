@@ -95,10 +95,14 @@ const AVIEWS={
  trans:{short:'Aorta, transverse (across)',pose:{x:0,y:0,rot:0,tilt:0,rock:0},depth:16},
  long:{short:'Aorta, long axis (lengthwise)',pose:{x:.7,y:0,rot:-90,tilt:0,rock:0},depth:16}};
 /* Bladder volume patients. */
+/* The drawn bladder is an ellipsoid that holds ml. It keeps its base behind the pubic bone and its front against the abdominal wall, so it rises out of the pelvis as it fills. c is the centre, r the half-axes, in cm; k scales the shape in shaders.js */
+function bladderShape(ml){ const k=Math.cbrt(ml/(4/3*Math.PI*3.4*3.1*2.5)); return {k,c:[0,-3.9+3.1*k,3.6+2.5*k],r:[3.4*k,3.1*k,2.5*k]}; }
+/* The probe pose for a pelvic view ('pelt' or 'pell') that puts the middle of this bladder in the image */
+function bladderView(view,ml){ const p={...FVIEWS[view].pose},c=bladderShape(ml).c; for(let i=0;i<8;i++){ const b=basisOf(p,SCENES.pelvis.skin),n=view==='pelt'?b.e:b.l; p.y+=V3.dot(V3.sub(c,b.o),n)/n[1]; } return p; }
 const BLADDERS={
- low:{name:'Low volume (~90 mL)',fill:.56,ml:90,vignette:'62-year-old post-op patient who has not passed urine for 4 hours. Comfortable, non-tender.'},
- mod:{name:'Moderate volume (~270 mL)',fill:.88,ml:270,vignette:'70-year-old with mild suprapubic fullness after catheter removal 3 hours ago.'},
- full:{name:'Urinary retention (~620 mL)',fill:1.16,ml:620,vignette:'78-year-old with painful suprapubic distension and inability to void for 9 hours.'}};
+ low:{name:'Low volume (~90 mL)',ml:90,vignette:'62-year-old post-op patient who has not passed urine for 4 hours. Comfortable, non-tender.'},
+ mod:{name:'Moderate volume (~270 mL)',ml:270,vignette:'70-year-old with mild suprapubic fullness after catheter removal 3 hours ago.'},
+ full:{name:'Urinary retention (~620 mL)',ml:620,vignette:'78-year-old with painful suprapubic distension and inability to void for 9 hours.'}};
 /* DVT 2-point compression patients (on femoral anatomy). */
 const DVTS={
  normal:{name:'No clot (veins compress fully)',clotAt:null,vignette:'48-year-old with mild calf ache after a long flight. Minimal swelling, Wells score 1.'},
@@ -107,21 +111,23 @@ const DVTS={
  gsv:{name:'Saphenofemoral junction clot',clotAt:'Great saphenous vein',vignette:'52-year-old with a tender, firm cord along the upper inner thigh near the groin.'}};
 /* Integrated RUSH / Shock capstone patients. */
 const SHOCKS={
- hypo:{name:'Hypovolaemic shock (bleeding)',heart:'dry',lung:'normal',trauma:'liver',vignette:'58-year-old after a fall. BP 76/44, HR 122, cool skin, tender right abdomen.'},
- cardio:{name:'Cardiogenic shock (LV failure)',heart:'lvf',lung:'b',trauma:'neg',vignette:'71-year-old with chest tightness and crackles. BP 82/54, HR 104, SpO2 89%.'},
- pe:{name:'Obstructive shock (massive PE)',heart:'rvf',lung:'normal',trauma:'neg',vignette:'64-year-old after knee surgery with sudden breathlessness. BP 78/48, HR 118, SpO2 88%.'},
- tamp:{name:'Obstructive shock (tamponade)',heart:'tamp',lung:'normal',trauma:'heart',vignette:'52-year-old with muffled heart sounds and raised neck veins. BP 74/52, HR 128.'},
- ptx:{name:'Obstructive shock (tension PTX)',heart:'dry',lung:'ptx',trauma:'ptx',vignette:'36-year-old with sudden chest pain after a central line. BP 72/40, HR 132, quiet right chest.'},
- sepsis:{name:'Distributive shock (sepsis)',heart:'normal',lung:'con',trauma:'neg',vignette:'69-year-old with fever 39.2 °C and cough. BP 78/42, HR 116, warm peripheries.'}};
+ hypo:{name:'Hypovolaemic shock (bleeding)',hr:122,heart:'dry',lung:'normal',trauma:'liver',vignette:'58-year-old after a fall. BP 76/44, HR 122, cool skin, tender right abdomen.'},
+ cardio:{name:'Cardiogenic shock (LV failure)',hr:104,heart:'lvf',lung:'b',trauma:'neg',vignette:'71-year-old with chest tightness and crackles. BP 82/54, HR 104, SpO2 89%.'},
+ pe:{name:'Obstructive shock (massive PE)',hr:118,heart:'rvf',lung:'normal',trauma:'neg',vignette:'64-year-old after knee surgery with sudden breathlessness. BP 78/48, HR 118, SpO2 88%.'},
+ tamp:{name:'Obstructive shock (tamponade)',hr:128,heart:'tamp',lung:'normal',trauma:'heart',vignette:'52-year-old with muffled heart sounds and raised neck veins. BP 74/52, HR 128.'},
+ ptx:{name:'Obstructive shock (tension PTX)',hr:132,heart:'dry',lung:'ptx',trauma:'ptx',vignette:'36-year-old with sudden chest pain after a central line. BP 72/40, HR 132, quiet right chest.'},
+ sepsis:{name:'Distributive shock (sepsis)',hr:116,heart:'normal',lung:'con',trauma:'neg',vignette:'69-year-old with fever 39.2 °C and cough. BP 78/42, HR 116, warm peripheries.'}};
 const RWINDOWS={heart:'Heart (Pump)',lung:'Lung',ruq:'Right flank',pelvis:'Pelvis'};
 
+/* The heart of a trauma or shock patient, beating at the rate in that patient's story (hr) when the story gives one. */
+const patientHeart=(key,hr)=>({...HEARTS[key],hr:hr??HEARTS[key].hr});
 /* Trauma patients. ruq, luq and pelvis are how much free fluid shows in each window (0 to 1), chest is blood above the right diaphragm. */
 const TRAUMA={
- neg:{name:'No free fluid',ruq:0,luq:0,pelvis:0,vignette:'31-year-old belted driver in a low-speed collision. BP 124/76, HR 82, mild abdominal bruising.'},
- liver:{name:'Blood around the liver',ruq:.66,luq:0,pelvis:.7,vignette:'43-year-old motorcyclist with right upper abdominal tenderness. BP 92/58, HR 116.'},
- spleen:{name:'Blood around the spleen',ruq:.3,luq:.52,pelvis:.8,vignette:'27-year-old cyclist struck on the left flank. BP 88/54, HR 120, left shoulder tip pain.'},
- pelvic:{name:'Blood low in the pelvis only',ruq:0,luq:0,pelvis:1.1,vignette:'38-year-old after a fall from height with lower abdominal pain. BP 96/62, HR 110.'},
- heart:{name:'Blood around the heart',ruq:0,luq:0,pelvis:0,heart:'tamp',vignette:'26-year-old with a central anterior chest wound. BP 78/50, HR 128, distended neck veins.'},
+ neg:{name:'No free fluid',hr:82,ruq:0,luq:0,pelvis:0,vignette:'31-year-old belted driver in a low-speed collision. BP 124/76, HR 82, mild abdominal bruising.'},
+ liver:{name:'Blood around the liver',hr:116,ruq:.66,luq:0,pelvis:.7,vignette:'43-year-old motorcyclist with right upper abdominal tenderness. BP 92/58, HR 116.'},
+ spleen:{name:'Blood around the spleen',hr:120,ruq:.3,luq:.52,pelvis:.8,vignette:'27-year-old cyclist struck on the left flank. BP 88/54, HR 120, left shoulder tip pain.'},
+ pelvic:{name:'Blood low in the pelvis only',hr:110,ruq:0,luq:0,pelvis:1.1,vignette:'38-year-old after a fall from height with lower abdominal pain. BP 96/62, HR 110.'},
+ heart:{name:'Blood around the heart',hr:128,ruq:0,luq:0,pelvis:0,heart:'tamp',vignette:'26-year-old with a central anterior chest wound. BP 78/50, HR 128, distended neck veins.'},
  chest:{name:'Blood in the right chest',ruq:0,luq:0,pelvis:0,chest:.8,lung:'eff',vignette:'47-year-old with blunt right rib fractures, SpO2 90%, dullness at the right base.'},
  ptx:{name:'Collapsed right lung',ruq:0,luq:0,pelvis:0,lung:'ptx',vignette:'33-year-old after chest trauma with absent right breath sounds and SpO2 89%.'}};
 const FLANK={ruq:1,luq:1,pelvis:1};
@@ -143,7 +149,7 @@ class Phys{ constructor(){this.c=0;this.r=0;this.sn=0;this.val=0;this.flush=0;th
   const P=new Float32Array(32); P.set([k,R,th,4.1-(h.ef<.3?.5:1.3)*k,h.rv*(1-.16*rvk),(h.flat||0)*(1-.35*k),h.eff||0,mo,c>s0&&c<s1?1:0,mo>.2?Math.min(1,mo*1.1):0,4-(h.rvfn?.8:2.1)*k,Math.max(.05,ivcR),br,mo*70,vpk*q,(h.la||1)*(1+.07*k),h.eff?bump(c,e0-.04,e0+.32):0,h.r,Math.max(.25,ivcMax*1.15*(1-.3*h.col*br)),fRA,fRV,h.pleff||0]);
   this.now={ivcMax:ivcMax*2,vti:h.vti*lift,epss:1}; return P; }
  lung(l){ const b=this.breath(),P=new Float32Array(32); P.set([l.slide*(b-.5)*1.5+(l.pulse?.06*this.pulse():0),l.b,l.ptx<-90?-99:l.ptx+(b-.5)*1.4,l.eff,l.con,b*(l.slide?1:0),0,l.subq||0,l.plank||0]); return P; }
- fast(t,key,opts={}){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0,opts.bladderFill||0,opts.female?1:0]); return P; }
+ fast(t,key,opts={}){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0,opts.bladder?.k||0,opts.female?1:0,opts.bladder?.c[1]||0,opts.bladder?.c[2]||0]); return P; }
  aorta(a){ const P=new Float32Array(32); P.set([a.r,a.clot||0,this.pulse(),this.breath(),a.gas??.75]); return P; }
  vessels(sc,press,big,key,opts={}){ const pu=this.pulse(),ap=this.artPulse(key!=='ij'&&key!=='phantom'),b=this.breath(),val=this.val>0?(.45+.55*sm(0,.12,1-this.val))*sm(0,.32,this.val):0;
   return sc.vessels.map((v,i)=>{ let[rx,rz]=v.r,vel=v.v,ax=v.a[0],ay=v.a[1],az=v.a[2];

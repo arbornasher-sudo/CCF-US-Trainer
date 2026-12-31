@@ -320,17 +320,18 @@ return{
       c.save(); c.setLineDash([4*d,3*d]); c.strokeStyle='#ff8447'; c.lineWidth=1.8*d; c.beginPath(); c.moveTo(...crP); c.lineTo(...tipP); c.stroke(); c.setLineDash([]);
       c.strokeStyle='#38bdf8'; c.lineWidth=2.2*d; c.beginPath(); c.arc(crP[0],crP[1],6.5*d,0,7); c.stroke();
       c.strokeStyle='#ff5b4d'; c.fillStyle='rgba(255,91,77,0.32)'; c.beginPath(); c.arc(tipP[0],tipP[1],5.5*d,0,7); c.fill(); c.stroke(); c.restore();
-      dock(crP,'Beam sees shaft','#38bdf8',1); dock(tipP,`Actual tip +${Math.round(past*10)} mm`,'#ff9d8f',0);
+      dock(crP,'Shaft in view','#38bdf8',1); dock(tipP,`Tip ${Math.round(past*10)} mm deeper`,'#ff9d8f',0);
     } else if(inSeg){
       c.save(); c.strokeStyle='#6ee7b7'; c.fillStyle='rgba(110,231,183,0.28)'; c.lineWidth=2.2*d; c.beginPath(); c.arc(tipP[0],tipP[1],6.5*d,0,7); c.fill(); c.stroke(); c.restore();
-      dock(tipP,'Tip in beam','#6ee7b7',0);
+      dock(tipP,'Tip in view','#6ee7b7',0);
     } else {
       c.save(); c.setLineDash([3*d,3*d]); c.strokeStyle='#ffd24d'; c.lineWidth=1.8*d; c.beginPath(); c.arc(tipP[0],tipP[1],5.5*d,0,7); c.stroke(); c.restore();
-      dock(tipP,'Tip off beam','#ffd24d',0);
+      dock(tipP,'Tip not in the beam','#ffd24d',0);
     }
   }
   c.font=`600 ${12.5*d}px Barlow,sans-serif`; c.textAlign='center'; c.lineJoin='round';
-  const placed=MAP.grips&&HD?[HD.tq,HD.pw,HD.T,HD.n?.at,HD.n?.aim,HD.n?.slide].filter(Boolean).map(q=>[q[0],q[1]+4*d,9*d]):[]; for(const[x,y,t]of MAP.labels[key]){ const q=proj([x,y,at(s,s.H,x,y)+.1]),m=c.measureText(t).width/2+6; const X=clamp(q[0],m,w-m),Y0=clamp(q[1],18*d,h-8*d),hitL=y=>placed.some(b=>Math.abs(b[0]-X)<b[2]+m&&Math.abs(b[1]-y)<15*d); const id=key+t,L=LB[id]||(LB[id]={o:null,s:0}); if(L.o==null||!hold){ for(const o of[...(L.o==null?[]:[L.o]),0,-1,1,-1.6,1.6,-2.2,2.2]) if(!hitL(Y0+o*15.5*d)&&Y0+o*15.5*d>14*d&&Y0+o*15.5*d<h-4*d){ if(L.o==null) L.s=o; L.o=o; break; } L.o??=0; L.s=calm?L.o:L.s+(L.o-L.s)*.2; } const Y=Y0+L.s*15.5*d; placed.push([X,Y,m]); c.lineWidth=3.5*d; c.strokeStyle='#0b1c26cc'; c.strokeText(t,X,Y); c.fillStyle='#fff'; c.fillText(t,X,Y); }
+  const foot=innerWidth>1180?40:0; // the camera buttons lie over the bottom edge on wide screens
+  const placed=MAP.grips&&HD?[HD.tq,HD.pw,HD.T,HD.n?.at,HD.n?.aim,HD.n?.slide].filter(Boolean).map(q=>[q[0],q[1]+4*d,9*d]):[]; for(const[x,y,t]of MAP.labels[key]){ const q=proj([x,y,at(s,s.H,x,y)+.1]),m=c.measureText(t).width/2+6; const X=clamp(q[0],m,w-m),Y0=clamp(q[1],18*d,h-(8+foot)*d),hitL=y=>placed.some(b=>Math.abs(b[0]-X)<b[2]+m&&Math.abs(b[1]-y)<15*d); const id=key+t,L=LB[id]||(LB[id]={o:null,s:0}); if(L.o==null||!hold){ for(const o of[...(L.o==null?[]:[L.o]),0,-1,1,-1.6,1.6,-2.2,2.2]) if(!hitL(Y0+o*15.5*d)&&Y0+o*15.5*d>14*d&&Y0+o*15.5*d<h-(4+foot)*d){ if(L.o==null) L.s=o; L.o=o; break; } L.o??=0; L.s=calm?L.o:L.s+(L.o-L.s)*.2; } const Y=Y0+L.s*15.5*d; placed.push([X,Y,m]); c.lineWidth=3.5*d; c.strokeStyle='#0b1c26cc'; c.strokeText(t,X,Y); c.fillStyle='#fff'; c.fillText(t,X,Y); }
   MAP.hm=SCENES[key].marker==='right'?-1:1; MAP.hr=1; MAP.s=1; if(MAP.grips) grips(c,sim,d,proj); else HD=null;
   return true; }catch(e){ console.warn('3D view off:',e); dead=true; return false; } },
  /* canvas position of a point on the skin */ spot:(x,y)=>proj0([x,y,at(cur.s,cur.s.H,x,y)+.08]).map(q=>q*2**P3.used),

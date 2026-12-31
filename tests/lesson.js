@@ -27,7 +27,7 @@ if(which==='fluid'){
  await p.click('#legs');await p.waitForFunction(()=>__t.step===7);await st('legs');
  await p.evaluate(()=>{const S=__t.sim;const q=S.project(LVOT);S.m.mline=q.u;S.m.gateD=q.d/S.depth});for(const k of['dry','lvf','rvf','tamp']){await p.selectOption('#pat',k);await W(3500);console.log(k,await p.evaluate(()=>[__t.sim.vti,__t.sim.ph.now.vti,HEARTS.normal&&0]+''))}
 }
-if(which==='basics'){await shot(1);
+if(which==='basics'){await shot(1);await p.evaluate(()=>{Object.assign(__t.sim.pose,SCENES[__t.mod.scene].pose)});
  // Wait for each held action before releasing it, even on a slow software renderer.
  await p.waitForFunction(()=>__t.step===1);
  await p.evaluate(()=>{__t.sim.m.gain=0});await p.waitForFunction(()=>__t.step===2);
@@ -35,7 +35,7 @@ if(which==='basics'){await shot(1);
  await p.evaluate(()=>{__t.sim.press=.8});await p.waitForFunction(()=>__t.step===4);seen[0]=4;
  await p.evaluate(()=>{__t.sim.press=0;__t.sim.pose.rot=90});await W(1200);await st('long');await p.click('#color');await p.evaluate(()=>{__t.sim.pose.rock=25});await W(1200);await st('colour');await shot(2);
  await p.evaluate(()=>{const S=__t.sim;S.pose={x:.9,y:.3,rot:0,tilt:0,rock:0};S.m.color=false;S.cal=[200,200,200,200+.8*S.ppc]});await W(1000);await st('cal');await p.evaluate(()=>{__t.sim.pose={x:6,y:1,rot:0,tilt:0,rock:0}});await W(1200);await st('stone');await shot(3)}
-if(which==='lung'){await W(900);await st('ribs');await p.click('[data-mode=m]');await W(1500);await st('m');await shot(1);await p.click('[data-mode=b]');await p.click('[data-zone="0.2"]');await W(1300);await st('base');await p.selectOption('#pat','b');await p.click('[data-zone="8.6"]');await W(1300);await st('b');await p.selectOption('#pat','ptx');await p.evaluate(()=>__t.sim.pose.y=4.6);await W(1300);await st('ptx');await p.selectOption('#pat','eff');await p.click('[data-zone="0.2"]');await W(1300);await st('eff');await shot(2);await p.click('#mystery');await W(800);const k=await p.evaluate(()=>__t.kase.k);await p.click(`[data-case="${k}"]`);await W(500);console.log(await p.$eval('.why',e=>e.textContent));await shot(3)}
+if(which==='lung'){await p.evaluate(()=>{Object.assign(__t.sim.pose,SCENES[__t.mod.scene].pose)});await W(900);await st('ribs');await p.click('[data-mode=m]');await W(1500);await st('m');await shot(1);await p.click('[data-mode=b]');await p.click('[data-zone="0.2"]');await W(1300);await st('base');await p.selectOption('#pat','b');await p.click('[data-zone="8.6"]');await W(1300);await st('b');await p.selectOption('#pat','ptx');await p.evaluate(()=>__t.sim.pose.y=4.6);await W(1300);await st('ptx');await p.selectOption('#pat','eff');await p.click('[data-zone="0.2"]');await W(1300);await st('eff');await shot(2);await p.click('#mystery');await W(800);const k=await p.evaluate(()=>__t.kase.k);await p.click(`[data-case="${k}"]`);await W(500);console.log(await p.$eval('.why',e=>e.textContent));await shot(3)}
 if(which==='heart'){for(const v of['plax','psax','a4c','a5c','sub','ivc']){await p.selectOption('#jump',v);await W(1300);await st(v)}await shot(1);await p.click('#about');await W(300);await shot(2);await p.keyboard.press('Escape')}
 // every lesson closes with a question: answer it from the lesson's own key
 const key=await p.evaluate(()=>{const s=__t.mod.steps[__t.step],q=s&&(s.quiz||s.q&&s);return q?q.a:null});if(key!=null){await p.click(`[data-ans="${key}"]`);await p.click('#next')}
