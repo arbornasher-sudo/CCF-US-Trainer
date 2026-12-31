@@ -95,10 +95,14 @@ const AVIEWS={
  trans:{short:'Aorta, transverse (across)',pose:{x:0,y:0,rot:0,tilt:0,rock:0},depth:16},
  long:{short:'Aorta, long axis (lengthwise)',pose:{x:.7,y:0,rot:-90,tilt:0,rock:0},depth:16}};
 /* Bladder volume patients. */
+/* The drawn bladder is an ellipsoid that holds ml. It keeps its base behind the pubic bone and its front against the abdominal wall, so it rises out of the pelvis as it fills. c is the centre, r the half-axes, in cm; k scales the shape in shaders.js */
+function bladderShape(ml){ const k=Math.cbrt(ml/(4/3*Math.PI*3.4*3.1*2.5)); return {k,c:[0,-3.9+3.1*k,3.6+2.5*k],r:[3.4*k,3.1*k,2.5*k]}; }
+/* The probe pose for a pelvic view ('pelt' or 'pell') that puts the middle of this bladder in the image */
+function bladderView(view,ml){ const p={...FVIEWS[view].pose},c=bladderShape(ml).c; for(let i=0;i<8;i++){ const b=basisOf(p,SCENES.pelvis.skin),n=view==='pelt'?b.e:b.l; p.y+=V3.dot(V3.sub(c,b.o),n)/n[1]; } return p; }
 const BLADDERS={
- low:{name:'Low volume (~90 mL)',fill:.56,ml:90,vignette:'62-year-old post-op patient who has not passed urine for 4 hours. Comfortable, non-tender.'},
- mod:{name:'Moderate volume (~270 mL)',fill:.88,ml:270,vignette:'70-year-old with mild suprapubic fullness after catheter removal 3 hours ago.'},
- full:{name:'Urinary retention (~620 mL)',fill:1.16,ml:620,vignette:'78-year-old with painful suprapubic distension and inability to void for 9 hours.'}};
+ low:{name:'Low volume (~90 mL)',ml:90,vignette:'62-year-old post-op patient who has not passed urine for 4 hours. Comfortable, non-tender.'},
+ mod:{name:'Moderate volume (~270 mL)',ml:270,vignette:'70-year-old with mild suprapubic fullness after catheter removal 3 hours ago.'},
+ full:{name:'Urinary retention (~620 mL)',ml:620,vignette:'78-year-old with painful suprapubic distension and inability to void for 9 hours.'}};
 /* DVT 2-point compression patients (on femoral anatomy). */
 const DVTS={
  normal:{name:'No clot (veins compress fully)',clotAt:null,vignette:'48-year-old with mild calf ache after a long flight. Minimal swelling, Wells score 1.'},
@@ -145,7 +149,7 @@ class Phys{ constructor(){this.c=0;this.r=0;this.sn=0;this.val=0;this.flush=0;th
   const P=new Float32Array(32); P.set([k,R,th,4.1-(h.ef<.3?.5:1.3)*k,h.rv*(1-.16*rvk),(h.flat||0)*(1-.35*k),h.eff||0,mo,c>s0&&c<s1?1:0,mo>.2?Math.min(1,mo*1.1):0,4-(h.rvfn?.8:2.1)*k,Math.max(.05,ivcR),br,mo*70,vpk*q,(h.la||1)*(1+.07*k),h.eff?bump(c,e0-.04,e0+.32):0,h.r,Math.max(.25,ivcMax*1.15*(1-.3*h.col*br)),fRA,fRV,h.pleff||0]);
   this.now={ivcMax:ivcMax*2,vti:h.vti*lift,epss:1}; return P; }
  lung(l){ const b=this.breath(),P=new Float32Array(32); P.set([l.slide*(b-.5)*1.5+(l.pulse?.06*this.pulse():0),l.b,l.ptx<-90?-99:l.ptx+(b-.5)*1.4,l.eff,l.con,b*(l.slide?1:0),0,l.subq||0,l.plank||0]); return P; }
- fast(t,key,opts={}){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0,opts.bladderFill||0,opts.female?1:0]); return P; }
+ fast(t,key,opts={}){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0,opts.bladder?.k||0,opts.female?1:0,opts.bladder?.c[1]||0,opts.bladder?.c[2]||0]); return P; }
  aorta(a){ const P=new Float32Array(32); P.set([a.r,a.clot||0,this.pulse(),this.breath(),a.gas??.75]); return P; }
  vessels(sc,press,big,key,opts={}){ const pu=this.pulse(),ap=this.artPulse(key!=='ij'&&key!=='phantom'),b=this.breath(),val=this.val>0?(.45+.55*sm(0,.12,1-this.val))*sm(0,.32,this.val):0;
   return sc.vessels.map((v,i)=>{ let[rx,rz]=v.r,vel=v.v,ax=v.a[0],ay=v.a[1],az=v.a[2];

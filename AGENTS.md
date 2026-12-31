@@ -123,7 +123,7 @@ Run a single check with `node serve.js` running in another terminal, from inside
 
 ## Known limits
 
-- The drawn bladders hold about a quarter of the volume in the patients' names (see `REVIEW`). The owner has to choose which one to change.
+- In the bladder lesson, `bladderShape(ml)` in `scenes.js` sets the size and place of the bladder from the volume in the patient's name, and `bladderView()` gives the matching probe pose. The 3D cutaway still shows the one mapped bladder.
 - Tested only in headless Chromium with software rendering, at desktop and 390 px. Never tried on a real phone or graphics card.
 - One adult male body. The uterus behind the Female pelvis button is modelled by hand. The armpit surface is made up.
 - Hand-modelled or adjusted, not mapped: nerves, thyroid, lymph nodes, pleura, wrist flexor tendon, heart valves, inside of the kidneys, bladder shape.

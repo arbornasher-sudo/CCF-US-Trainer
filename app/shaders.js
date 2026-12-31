@@ -274,13 +274,13 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
 }`;
 
 /* The FAST windows & pelvis. Both flanks and the pelvis share one shader. y is cranial and z runs into the body.
-   P: 0 slide 3 blood in chest 5 breathing 9 free fluid (0..1) 10 liver vessels 11 bladder fill scale (0=default) 12 female pelvis */
+   P: 0 slide 3 blood in chest 5 breathing 9 free fluid (0..1) 10 liver vessels 11 bladder scale (0 = as mapped) 12 female pelvis 13, 14 bladder centre, y and z */
 GLSL.scene.ruq=GLSL.scene.luq=GLSL.scene.pelvis = `
 uniform highp sampler2D aP; uniform highp sampler3D aF; // aF: the amount of free fluid at which each spot turns to fluid
 void body(vec3 p,vec3 bd){
   if(P[11]>.05){
-    // Adjustable bladder volume mode (scales the bladder cavity cleanly around its centre)
-    vec3 bc=vec3(0.,-1.8,5.8), br=vec3(3.4,3.1,2.5)*P[11];
+    // bladder lesson: size and place come from bladderShape() in scenes.js
+    vec3 bc=vec3(0.,P[13],P[14]), br=vec3(3.4,3.1,2.5)*P[11];
     float bld=ell(p-bc,br);
     if(bld<0.){ hard=0; set(.004,.1,143.); mat=p; vel=vec3(0); spec=0.; return; }
     if(bld<.22){ hard=0; set(.32+.1*vn(p*4.),.5,148.); mat=p; spec=.95*ln(bld,.06)*pow(abs(bd.z),2.); return; }
@@ -288,7 +288,7 @@ void body(vec3 p,vec3 bd){
   } else { anatomy(p,bd); }
   // Optional female pelvis anatomy: anteverted uterus behind the bladder + Pouch of Douglas free fluid
   if(P[12]>.5&&hard!=1&&aKind!=12&&aKind!=14){
-    vec3 uc=vec3(0.,-.2,8.8), uq=p-uc;
+    vec3 uc=P[11]>.05?vec3(0.,P[13]+1.6,P[14]+2.5*P[11]+.8):vec3(0.,-.2,8.8), uq=p-uc; // a fuller bladder pushes it up and back
     float ut=ell(vec3(uq.x,uq.y*.78-uq.z*.35,uq.z*.92+uq.y*.32),vec3(2.1,2.6,1.45));
     if(ut<0.){
       hard=0; float m=vn(p*3.5); set(.19+.09*m,.52,43.); mat=p; vel=vec3(0);

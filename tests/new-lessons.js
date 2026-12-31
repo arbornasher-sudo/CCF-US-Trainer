@@ -33,9 +33,13 @@ try{
     await does(0,'bladder across',()=>view('pelt'));
     await does(1,'width logged',async()=>{ await measure('^Bladder$','w'); await p.click('[data-blog=w]'); }); await measure('^Bladder$','d'); await p.click('[data-blog=d]');
     await does(2,'length logged lengthwise',async()=>{ await view('pell'); await p.waitForTimeout(400); await measure('^Bladder$','w'); await p.click('[data-blog=l]'); });
-    // The drawn bladders are smaller than the volumes in the patients' names. That is listed in REVIEW for the owner, so only the arithmetic is checked here
-    const [said,want,named]=await p.evaluate(()=>{const c=__t.sim.bCalc;return[document.querySelector('.bvol').textContent,Math.round(.52*c.w*c.d*c.l),__t.sim.bladder.ml]}); console.log(which,'calculator',said,'for a patient named',named,'mL'); assert.equal(+said.match(/\d+/)[0],want); assert.ok(want>40,'a bladder of '+want+' mL');
+    const [said,want]=await p.evaluate(()=>{const c=__t.sim.bCalc;return[document.querySelector('.bvol').textContent,Math.round(.52*c.w*c.d*c.l)]}); assert.equal(+said.match(/\d+/)[0],want);
     await does(3,'uterus behind the bladder',()=>p.click('#femalePelvis'));
+    // every patient measures what the name says, in the views the lesson suggests, with the uterus still in the lengthwise view
+    for(const k of ['low','mod','full']){ await patient(k); const go=async v=>{ await p.evaluate(v=>{const S=__t.sim;Object.assign(S.pose,bladderView(v,S.bladder.ml));S.depth=FVIEWS[v].depth;S.eng.fresh=true},v); await p.waitForTimeout(400); };
+      await go('pelt'); const w=await measure('^Bladder$','w'),d=await measure('^Bladder$','d'); await p.screenshot({path:`out/bladder_${k}_across.png`}); await go('pell'); const l=await measure('^Bladder$','w'); await p.screenshot({path:`out/bladder_${k}_long.png`});
+      const r=await p.evaluate(()=>{ const S=__t.sim,A=ANAT.pelvis,[nx,ny,nz]=A.n,g=A.g,q=bladderShape(S.bladder.ml); let n=0,bad=0; for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){ const t=[i,j,k].map((v,a)=>A.o[a]+(v+.5)*g); if(Math.hypot(...t.map((v,a)=>(v-q.c[a])/q.r[a]))>1) continue; n++; if([1,2,4,11].includes(A.names[A.L[(k*ny+j)*nx+i]][1])) bad++; } return {ml:S.bladder.ml,name:S.bladder.name,uterus:S.sees(/^Uterus$/,60),bad:bad/n}; }), v=.52*w*d*l;
+      console.log(which,r.name,'measures',Math.round(v),'mL'); assert.ok(r.name.includes(`~${r.ml} mL`),r.name); assert.ok(Math.abs(v/r.ml-1)<.1,`${r.name} measures ${Math.round(v)} mL`); assert.ok(r.uterus,r.name+': uterus in view'); assert.ok(r.bad<.03,`${r.name}: ${Math.round(r.bad*100)}% lies in bone or muscle`); }
   } else if(which==='aorta'){
     const view=k=>p.evaluate(k=>{const v=AVIEWS[k];Object.assign(__t.sim.pose,v.pose);__t.sim.depth=v.depth;__t.sim.eng.fresh=true},k),wall='^Abdominal aorta|thrombus|^Aort';
     await view('trans'); await p.waitForTimeout(500); assert.equal(await step(),0,'bowel gas hides the aorta until the probe is pressed');

@@ -174,13 +174,15 @@ function newPatient(){ const ks=kinds(),k=ks[Math.floor(Math.random()*ks.length)
 function reject(){ const S=sim.stats; if(sim.pt?.clot){ const s=Math.round((performance.now()-S.t)/1000); record({pt:'clot',clean:1,s}); report={clean:true,title:'Right call',note:sim.pt.note,rows:[['Time',s+' s'],['Clot in the vein noticed','Yes']]}; anon=false; patients(); lesson(); $('lesson').scrollTop=0; } else { S.reject=(S.reject||0)+1; toast(sim.press<.5?'Press down first. Does the vein flatten?':'Look again. This vein is free of clot'+(mod.scene==='subclav'?'. The clavicle and ribs keep it from closing fully.':' and flattens under pressure.'),1); } }
 
 /* ---------- probe guide & reference view ---------- */
+/* a fuller bladder sits higher, so the bladder lesson aims for the middle of this patient's bladder */
+const fpose=v=>mod.kind==='bladder'&&sim.bladder?bladderView(v===FVIEWS.pell?'pell':'pelt',sim.bladder.ml):v.pose;
 function goal(){ const p=sim.pose; if(mod.kind==='line'||mod.kind==='dvt'){ const v=sim.targetV(); if(!v) return null; const long=mod.plane==='in',a=Math.atan2(v.d[1],v.d[0])/RAD,wrap=q=>((q+90)%180+180)%180-90,rot=wrap(long?a:a-90); let t; if(Math.abs(v.d[0])>Math.abs(v.d[1])) t=((mod.pose?.x??0)-v.a[0])/v.d[0]; else t=((sim.sc.pose.y)-v.a[1])/v.d[1]; const q=vesselPoint(v,t); return {x:q[0],y:q[1],rot,tilt:0,rock:0}; }
   if(mod.kind==='aorta'){ const v=AVIEWS[mod.steps[step]?.view||'trans']; return v?v.pose:null; }
-  if(mod.kind==='fast'||mod.kind==='bladder'){ const f=FVIEWS[mod.steps[step]?.view||(mod.kind==='bladder'?'pelt':null)]; return f&&f.on===sim.key?f.pose:null; }
+  if(mod.kind==='fast'||mod.kind==='bladder'){ const f=FVIEWS[mod.steps[step]?.view||(mod.kind==='bladder'?'pelt':null)]; return f&&f.on===sim.key?fpose(f):null; }
   const w=mod.steps[step]?.view||(mod.kind==='fluid'?'ivc':null); return w&&VIEWS[w]&&sim.key==='heart'?VIEWS[w].pose:null; }
 function refTarget(){ const st=mod.steps[step];
   if(sim.key==='heart'&&(mod.kind==='views'||mod.kind==='fluid'||mod.kind==='rush')){ const k=st?.view&&(VIEWS[st.view]?st.view:null)||(mod.kind==='fluid'?'ivc':'plax'); return {name:VIEWS[k].name,pose:VIEWS[k].pose,depth:VIEWS[k].depth,press:0}; }
-  if((mod.kind==='fast'||mod.kind==='bladder')&&FVIEWS[st?.view||'pelt']){ const k=st?.view&&FVIEWS[st.view]?st.view:mod.kind==='bladder'?'pelt':Object.keys(FVIEWS).find(x=>FVIEWS[x].on===sim.key); const v=k&&FVIEWS[k]; if(v&&v.on===sim.key) return {name:v.short,pose:v.pose,depth:v.depth,press:0}; }
+  if((mod.kind==='fast'||mod.kind==='bladder')&&FVIEWS[st?.view||'pelt']){ const k=st?.view&&FVIEWS[st.view]?st.view:mod.kind==='bladder'?'pelt':Object.keys(FVIEWS).find(x=>FVIEWS[x].on===sim.key); const v=k&&FVIEWS[k]; if(v&&v.on===sim.key) return {name:v.short,pose:fpose(v),depth:v.depth,press:0}; }
   if(mod.kind==='aorta'){ const k=st?.view==='long'?'long':'trans',v=AVIEWS[k]; return {name:v.short,pose:v.pose,depth:v.depth,press:.65}; }
   if(sim.key==='lung') return {name:'Upper anterior chest',pose:{x:2.4,y:8.6,rot:-90,tilt:0,rock:0},depth:10,press:0};
   if(mod.kind==='line'||mod.kind==='dvt'){ const g=goal(); if(g) return {name:mod.plane==='in'?'Target vessel (long axis)':'Target vessel (short axis)',pose:g,depth:sim.sc.depth,press:0}; }
