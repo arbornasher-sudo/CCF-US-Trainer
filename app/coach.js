@@ -11,15 +11,15 @@ function tipState({plane,crossing,seen}){
   const mm=Math.round(crossing.past*10);
   return {state:'shaft',short:`Shaft in view. Tip ${mm} mm deeper`,text:`You are seeing the shaft. The tip is ${mm} mm deeper. Slide the probe ahead.`}; }
 
-/* The one needle button to highlight, or null. Test mode gives no hints. */
-function primaryAction({exam,step,wire,confirmed,fault,inTarget,inVessel,len,press,tip}){
+/* The one needle button to highlight, or null. Test mode gives no hints. ahead: the target vessel is the next thing on the needle's line. */
+function primaryAction({exam,step,wire,confirmed,fault,inTarget,inVessel,len,press,tip,ahead}){
   if(exam) return null;
   if(wire) return confirmed?null:'confirm';
   if(fault) return fault.kind==='lung'||fault.kind==='art'?'out':'back';
   if(inTarget) return 'wire';
   if(inVessel||step<2) return null;
   if(len<.05) return press<.3?'fwd':null;
-  return tip==='seen'?'fwd':null; }
+  return tip==='seen'&&ahead?'fwd':null; }
 
 /* A needle mistake that stays on screen until it is corrected. len is how deep the needle was, in cm. */
 const FAULTS={

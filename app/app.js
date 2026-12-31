@@ -65,8 +65,10 @@ const newStats=()=>({t:performance.now(),redir:0,peak:0,art:0,post:0,lung:0,nerv
 function logTip(p,vis){ const S=sim.stats,P=S.path; if(!P) return; const last=P[P.length-1]; if(!last||Math.hypot(p[0]-last.p[0],p[1]-last.p[1],p[2]-last.p[2])>.08){ P.push({p:[...p],vis:!!vis}); if(P.length>140) P.shift(); } }
 function needleCrossing(){ const n=sim.needle,b=sim.basis; if(!n||!b||n.len<.05) return null; const e0=V3.dot(V3.sub(n.entry,b.o),b.e),de=V3.dot(n.dir,b.e),tCross=Math.abs(de)>1e-4?-e0/de:-1; const inSeg=tCross>=0&&tCross<=n.len,past=inSeg?n.len-tCross:0,q=sim.project(n.tip); return {inSeg,past,tCross,tipInBeam:tipSeen(q)&&(!inSeg||past<=.16),shaftIn:inSeg&&sim.project(V3.add(n.entry,n.dir,tCross)).in}; }
 /* what to say and highlight for the needle now: the one source for the needle panel, the phone buttons and the label on the image */
-function needleGuide(){ const n=sim.needle,len=n?n.len:0,tip=tipState({plane:mod.plane,crossing:needleCrossing(),seen:!!n&&len>=.05&&tipSeen(sim.project(n.tip))}),fault=worstFault(n?.faults||[]);
-  return {tip,fault,action:primaryAction({exam,step,wire:!!sim.wire,confirmed:sim.confirmed,fault,inTarget:!!sim.tipIn?.target,inVessel:!!sim.tipIn,len,press:sim.press,tip:tip.state})}; }
+function needleGuide(){ const n=sim.needle,len=n?n.len:0,tip=tipState({plane:mod.plane,crossing:needleCrossing(),seen:!!n&&len>=.05&&tipSeen(sim.project(n.tip))}),fault=sim.wire?null:worstFault((n?.faults||[]).filter(f=>!f.quiet));
+  return {tip,fault,action:primaryAction({exam,step,wire:!!sim.wire,confirmed:sim.confirmed,fault,inTarget:!!sim.tipIn?.target,inVessel:!!sim.tipIn,len,press:sim.press,tip:tip.state,ahead:!!n&&len>=.05&&tip.state==='seen'&&targetAhead(n)})}; }
+/* does the needle's line meet the target vessel before the pleura, bone, a nerve or another artery? */
+function targetAhead(n){ const T=sim.targetV(); if(!T) return false; for(let l=n.len;l<=mod.max;l+=.04){ const p=V3.add(n.entry,n.dir,l),z=squash(sim.key,sim.press,p[2]); if(vesselDist(T,p)<0) return true; if(sim.sc.solid?.([p[0],p[1],z])||(mod.nerves||[]).some(e=>Math.hypot(p[0]-e[0],z-e[1])<e[2])||sim.vs.some(v=>v.art&&v.name!==T.name&&vesselDist(v,p)<0)) return false; } return false; }
 function debriefSvg(){ const S=sim.stats,T=sim.targetV(); if(!S?.path?.length||!T) return '';
   const long=mod.plane==='in',side=V3.norm(V3.cross(T.d,[0,0,1])),o=T.a;
   const to2=p=>{ const q=V3.sub(p,o); return [long?V3.dot(q,T.d):V3.dot(q,side),p[2]]; };
@@ -95,7 +97,10 @@ function placeNeedle(){ // before the skin is broken the needle rides with the p
 const tipSeen=q=>Math.abs(q.el)<.2&&q.in;
 /* a mistake: say it once, and keep it on screen until it is corrected. key is the event to forget then, so the same mistake is reported again */
 function slip(n,kind,name,key){ const f=newFault(kind,n.len,name); f.key=key; (n.faults||(n.faults=[])).push(f); toast(f.text,1); }
-function settle(n){ if(!n.faults?.length) return; const o={len:n.len,inTarget:!!sim.tipIn?.target}; n.faults=n.faults.filter(f=>{ const done=faultDone(f,o); if(done&&f.key) delete n.ev[f.key]; return !done; }); }
+/* The vessel can also come back to a still needle, when the probe is let up or the vein swells. A back wall mistake is then only quiet: it shows again if the vessel leaves the tip behind, and it is over when the needle next moves */
+function settle(n){ if(!n.faults?.length) return; const T=sim.targetV(),o={len:n.len,inTarget:!!sim.tipIn?.target}; n.faults=n.faults.filter(f=>{ if(f.kind==='post'&&n.len>=.05){ if(o.inTarget) f.quiet=true; else if(f.quiet&&vesselDist(T,n.tip)>.03) f.quiet=false; return true; } const done=faultDone(f,o); if(done&&f.key) delete n.ev[f.key]; return !done; }); }
+/* the needle moves on from inside the vessel: the next back wall puncture is a new one */
+function moveOn(n){ if(!n.faults?.some(f=>f.quiet)) return; n.faults=n.faults.filter(f=>!f.quiet); n.in[sim.targetV().i]='in'; }
 /* pulling back from a to b: which vessels the tip is in again, and which it has left by the way it came */
 function backOut(n,a,b){ for(let l=a;l>b;){ l=Math.max(b,l-.04); const p=V3.add(n.entry,n.dir,l); for(const v of sim.vs){ const st=n.in[v.i]; if(!st) continue; const D=vesselDist(v,p); if(D<0){ n.in[v.i]='in'; if(st==='through'&&v.name===sim.targetV().name&&n.faults) n.faults=n.faults.filter(f=>f.kind!=='post'); } else if(st==='in'&&D>.03) n.in[v.i]=''; } } }
 /* what the tip meets at p; true when bone or cartilage stops it. side: the needle is being swung, not pushed */
@@ -109,7 +114,7 @@ function touch(n,p,side){ const S=sim.stats,nz=squash(sim.key,sim.press,p[2]),so
     if(st==='in'&&D>.03){ if(side){ n.in[v.i]=''; if(v.name===T.name) toast('The tip has slipped out of the vessel.',1); } else { n.in[v.i]='through'; if(v.name===T.name){S.post++;slip(n,'post')} } } }
   return false; }
 /* change the angle to the skin and the aim; once the needle is in, the tip sweeps through the tissue on the way */
-function aimNeedle(ang,aim){ const n=sim.needle; if(!n||sim.wire) return; const A0=nset.ang,B0=nset.aim,A=clamp(ang,10,80),B=clamp(aim,-25,25),set=t=>{ nset.ang=A0+(A-A0)*t; nset.aim=B0+(B-B0)*t; placeNeedle(); };
+function aimNeedle(ang,aim){ const n=sim.needle; if(!n||sim.wire) return; moveOn(n); const A0=nset.ang,B0=nset.aim,A=clamp(ang,10,80),B=clamp(aim,-25,25),set=t=>{ nset.ang=A0+(A-A0)*t; nset.aim=B0+(B-B0)*t; placeNeedle(); };
   if(n.len<.05){ set(1); refresh(); return; }
   const S=sim.stats,inT=sim.tipIn?.target,way=n.len*Math.hypot(A-A0,B-B0)*RAD,k=Math.max(1,Math.ceil(way/.02)); let i=1,p0=n.tip; for(;i<=k;i++){ set(i/k); if(touch(n,n.tip,true)){ set((i-1)/k); break; } }
   n.sw=(n.sw||0)+Math.hypot(...V3.sub(n.tip,p0)); if(n.sw>.3&&!n.swept&&!inT){ n.swept=true; S.redir++; toast('The tip is cutting sideways through tissue. Withdraw to just under the skin before you change direction.',1); }
@@ -118,7 +123,7 @@ function aimNeedle(ang,aim){ const n=sim.needle; if(!n||sim.wire) return; const 
 function pointNeedle(a){ const n=sim.needle,h=Math.hypot(a[0],a[1]),w=mod.plane==='in'?1:-1,f=Math.atan2(n.fwd[1],n.fwd[0])-w*nset.aim*RAD; let s=wrapA((Math.atan2(a[1],a[0])-f)/RAD),ang=Math.atan2(a[2],h)/RAD; if(Math.abs(s)>90){ ang=80; s=nset.aim; } else if(h<.12) s=nset.aim; aimNeedle(ang,w*s); }
 /* put the entry point at a spot on the skin; it stays on the needle's side of the probe */
 function enterAt(x,y){ const b=sim.basis,d=[x-b.o[0],y-b.o[1],0],L=V3.dot(d,b.l0),E=V3.dot(d,b.e0),inn=mod.plane==='in'; nset.stand=clamp(inn?-L-sim.sc.half:-E,+$('stand').min,+$('stand').max); nset.off=clamp(inn?E:L,-sim.sc.half,sim.sc.half); placeNeedle(); refresh(); }
-function moveNeedle(to){ const n=sim.needle,S=sim.stats; if(!n||sim.wire) return; to=clamp(to,0,mod.max); const d=to-n.len;
+function moveNeedle(to){ const n=sim.needle,S=sim.stats; if(!n||sim.wire) return; to=clamp(to,0,mod.max); const d=to-n.len; if(d) moveOn(n);
   if(d<0){ if(S.peak-to>.3) n.back=true; backOut(n,n.len,to); n.len=to; settle(n); if(to<.05){n.in={};n.ev={}} placeNeedle(); refresh(); return; }
   if(n.back&&d>0){ S.redir++; n.back=false; S.peak=n.len; }
   n.sw=0; n.swept=false;
@@ -148,6 +153,8 @@ function load(id,at=0){ mod=MODULES.find(m=>m.id===id)||MODULES[0]; step=at; ski
   $('depth').max=sim.sc.maxD; $('depth').min=sim.key==='radial'||sim.key==='piv'?1:2; $('len').max=mod.max||7; $('stand').max=sim.key==='radial'||sim.key==='piv'?1.8:4; $('off').min=-(sim.sc.half);$('off').max=sim.sc.half; $('standL').textContent='Probe gap';
   $('needle').hidden=$('nfine').hidden=mod.kind!=='line'; $('stage').classList.remove('ready'); patients(); lesson(); refresh(); nav(); if(location.hash.slice(1).split('?')[0]!==mod.id) history.replaceState(null,'','#'+mod.id); $('lesson').scrollTop=0; window.ANIM?.lessonEnter?.(); }
 /* a lesson whose usual start is already on target opens a little off it, so that step 1 has to be done */
+/* put the probe near the pose q, but never where the first step is already done. shift gives a random offset */
+function startOff(q,shift){ sim.vs=sim.ph.vessels(sim.sc,sim.press,sim.head,sim.key,{headTurn:sim.headTurn}); for(let i=0;i<40;i++){ const d=shift(); Object.assign(sim.pose,q,{x:q.x+d.x,y:q.y+d.y,rot:q.rot+d.rot}); sim.basis=basisOf(sim.pose,sim.sc.skin); if(!mod.steps[0].ok(sim)) return; } begin(); }
 function begin(){ for(const k in mod.begin) sim.pose[k]+=mod.begin[k]; }
 const at=()=>MODULES.indexOf(mod);
 function nav(){ $('pickG').textContent=mod.group; $('pickT').textContent=mod.title; $('prevL').disabled=at()<1; $('nextL').disabled=at()>=MODULES.length-1; document.title=`${mod.title} — Bedside ultrasound trainer`; }
@@ -162,7 +169,7 @@ function picker(){ const g=[...new Set(MODULES.map(m=>m.group))],D=$('info'),n=M
 const kinds=()=>Object.keys(PATIENTS).filter(k=>{const p=PATIENTS[k];return p.on.split(' ').includes(mod.scene)&&!(p.vein_only&&isArt())&&!(p.art_only&&!isArt())});
 const isArt=()=>/arter/i.test(mod.group);
 const build=k=>{const p=PATIENTS[k];return k==='average'?null:{...p,key:k,fat:p.fat?.[mod.scene]||0}};
-function seat(p){ if(quiz) endQuiz(); sim.pt=p; sim.ptTarget=mod.target; report=null; step=0; skips=0; answered=null; sim.load(mod.scene); G=null; if(mod.pose) Object.assign(sim.pose,mod.pose); if(mod.px) sim.pose.x=mod.px; if(!anon) begin(); const f=p?.fat||0,k=mod.scene==='radial'?.5:1,r=()=>Math.random()*2-1; sim.depth=Math.min(sim.sc.maxD,Math.ceil((sim.sc.depth+f)*2)/2); if(anon){ sim.pose.x+=r()*.8*k; sim.pose.y+=r()*.6*k; sim.pose.rot+=r()*20; } sim.basis=basisOf(sim.pose,sim.sc.skin); sim.cal=null; resetNeedle(); patients(); lesson(); refresh(); }
+function seat(p){ if(quiz) endQuiz(); sim.pt=p; sim.ptTarget=mod.target; report=null; step=0; skips=0; answered=null; sim.load(mod.scene); G=null; if(mod.pose) Object.assign(sim.pose,mod.pose); if(mod.px) sim.pose.x=mod.px; if(!anon) begin(); const f=p?.fat||0,k=mod.scene==='radial'?.5:1,r=()=>Math.random()*2-1; sim.depth=Math.min(sim.sc.maxD,Math.ceil((sim.sc.depth+f)*2)/2); if(anon) startOff({...sim.pose},()=>({x:r()*.8*k,y:r()*.6*k,rot:r()*20})); sim.basis=basisOf(sim.pose,sim.sc.skin); sim.cal=null; resetNeedle(); patients(); lesson(); refresh(); }
 function newPatient(){ const ks=kinds(),k=ks[Math.floor(Math.random()*ks.length)],r=()=>Math.random()*2-1,small=mod.scene==='radial',p={...PATIENTS[k],key:k}; anon=true; p.fat=(p.fat?.[mod.scene]||0)+Math.random()*(small?.06:.35); p.vein=(p.vein||1)*(1+.13*r()); p.art=(p.art||1)*(1+.06*r()); p.shift=r()*(small?.08:.25); seat(p); toast('A new patient. Scan before you choose a path.'); }
 function reject(){ const S=sim.stats; if(sim.pt?.clot){ const s=Math.round((performance.now()-S.t)/1000); record({pt:'clot',clean:1,s}); report={clean:true,title:'Right call',note:sim.pt.note,rows:[['Time',s+' s'],['Clot in the vein noticed','Yes']]}; anon=false; patients(); lesson(); $('lesson').scrollTop=0; } else { S.reject=(S.reject||0)+1; toast(sim.press<.5?'Press down first. Does the vein flatten?':'Look again. This vein is free of clot'+(mod.scene==='subclav'?'. The clavicle and ribs keep it from closing fully.':' and flattens under pressure.'),1); } }
 
@@ -432,7 +439,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b
   else if(b.id==='flushBtn2'){$('flushBtn').click()} else if(b.id==='postBack2'){$('postBack').click()}
   else if(d.stepAct==='ref'){$('refPeek').click();lesson()} else if(d.stepAct==='dntt'){$('dnttBtn').click();lesson()}
   else if(d.win){ if(quiz) endQuiz(); if(d.win!==sim.key) moveTo(d.win); } else if(d.zone){if(quiz) endQuiz();sim.m.frozen=false;sim.cal=null;glide({...sim.sc.pose,x:+d.zone>5?2.4:-3,y:+d.zone},900);sim.depth=+d.zone<3?15:10;sim.eng.clearM();sim.eng.fresh=true;refresh()}
-  else if(b.id==='again'){ report=null; step=0; skips=0; G=null; const r=()=>Math.random()*2-1,q={...sim.sc.pose,...mod.pose}; sim.load(mod.scene); const k=mod.scene==='radial'?.5:1; Object.assign(sim.pose,{x:q.x+r()*.9*k,y:q.y+r()*.8*k,rot:q.rot+r()*20}); sim.basis=basisOf(sim.pose,sim.sc.skin); sim.cal=null; resetNeedle(); lesson(); refresh(); } });
+  else if(b.id==='again'){ report=null; step=0; skips=0; G=null; const r=()=>Math.random()*2-1,q={...sim.sc.pose,...mod.pose}; sim.load(mod.scene); const k=mod.scene==='radial'?.5:1; startOff(q,()=>({x:r()*.9*k,y:r()*.8*k,rot:r()*20})); sim.basis=basisOf(sim.pose,sim.sc.skin); sim.cal=null; resetNeedle(); lesson(); refresh(); } });
 document.addEventListener('change',e=>{ if(e.target.id==='body'&&e.target.value){ anon=false; seat(build(e.target.value)); const n=e.target.value!=='average'&&!sim.pt?.clot&&sim.pt?.note; if(n&&!exam) toast(n); } if(e.target.id==='pat'){ if(setOf()[e.target.value]){kase=null;setPatient(e.target.value);patients();refresh()} } if(e.target.id==='jump'&&e.target.value&&mod.kind==='fast'){ const v=FVIEWS[e.target.value]; e.target.value=''; if(quiz) endQuiz(); moveTo(v.on,v); } else if(e.target.id==='jump'&&e.target.value&&mod.kind==='aorta'){ const v=AVIEWS[e.target.value]; e.target.value=''; if(quiz) endQuiz(); sim.m.frozen=false; glide(v.pose,800); sim.depth=v.depth; sim.cal=null; refresh(); } else if(e.target.id==='jump'&&e.target.value){if(quiz) endQuiz();sim.m.frozen=false;const v=VIEWS[e.target.value];glide(v.pose,900);sim.depth=v.depth;sim.eng.fresh=true;sim.cal=null;e.target.value='';refresh()} });
 const keys={ArrowLeft:['x',-.1],ArrowRight:['x',.1],ArrowUp:['y',.1],ArrowDown:['y',-.1],q:['rot',2],e:['rot',-2],w:['tilt',1],s:['tilt',-1],a:['rock',-1],d:['rock',1]};
 /* which sign of the aim is to the operator's right */

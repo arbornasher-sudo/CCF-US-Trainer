@@ -11,8 +11,8 @@ assert.equal(out({inSeg:true,past:2.1}).short,'Shaft in view. Tip 21 mm deeper')
 assert.equal(inn(true).state,'seen'); assert.equal(inn(false).state,'off');
 for(const t of[out(null),out({inSeg:true,past:0}),out({inSeg:true,past:1}),inn(true),inn(false)]) assert.doesNotMatch(t.text,/safe/i);
 
-const base={exam:false,step:3,wire:false,confirmed:false,fault:null,inTarget:false,inVessel:false,len:1,press:0,tip:'seen'},act=o=>primaryAction({...base,...o});
-assert.equal(act({}),'fwd');
+const base={exam:false,step:3,wire:false,confirmed:false,fault:null,inTarget:false,inVessel:false,len:1,press:0,tip:'seen',ahead:true},act=o=>primaryAction({...base,...o});
+assert.equal(act({}),'fwd'); assert.equal(act({ahead:false}),null,'the needle has missed the vessel, or something else comes first');
 assert.equal(act({tip:'shaft'}),null); assert.equal(act({tip:'off'}),null);
 assert.equal(act({step:0,len:0}),null); assert.equal(act({step:1,len:0}),null);
 assert.equal(act({step:2,len:0,tip:'off'}),'fwd'); assert.equal(act({step:2,len:0,press:.5}),null);

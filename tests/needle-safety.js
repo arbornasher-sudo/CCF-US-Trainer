@@ -43,5 +43,29 @@ try{
     await p.evaluate(()=>{ const S=__t.sim; const t=S.targetV(),c=vesselPoint(t,(S.pose.y-t.a[1])/t.d[1]); __t.moveNeedle(0); S.pose.x=c[0]; S.basis=basisOf(S.pose,S.sc.skin); __t.placeNeedle(); let i=0; while(i++<500&&!(S.needle.faults||[]).length) __t.moveNeedle(S.needle.len+.05); }); await frames(p);
     assert.equal(await p.locator('#mobDock .hot').count(),1); await p.screenshot({path:'out/needle-fault-390.png'}); assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390); await p.close(); };
 
-  await Promise.all([pleura(),beam(),nerve(),phone()]); console.log('needle safety ok');
+  // into the vein again without withdrawing: by swinging the needle, by letting the probe up, or because the vein swells. The next back wall puncture must be reported
+  const again=async()=>{ const p=await open('subclavian'),st=()=>p.evaluate(()=>({post:__t.sim.stats.post,lung:__t.sim.stats.lung,fault:document.getElementById('fault').innerText,action:__t.guide.action,D:vesselDist(__t.sim.targetV(),__t.sim.needle.tip)}));
+    const post=n=>p.evaluate(n=>{ const T=__t,S=T.sim; let i=0; while(i++<600&&S.stats.post<n&&!S.stats.lung&&!S.stats.bone) T.moveNeedle(S.needle.len+.02); return [S.stats.post,S.stats.lung]; },n);
+    await p.evaluate(()=>{ __t.load('subclavian',3); __t.nset.ang=50; __t.placeNeedle(); }); assert.deepEqual(await post(1),[1,0]); await frames(p); assert.match((await st()).fault,/back wall/);
+    await p.focus('#map'); for(let i=0;i<20&&(await st()).D>-.05;i++) await p.keyboard.press('k'); await frames(p); assert.equal((await st()).fault,'','blood is back after swinging the needle');
+    assert.deepEqual(await post(2),[2,0],'swung back in, then through again'); await frames(p); let s=await st(); assert.match(s.fault,/back wall/); assert.equal(s.action,'back');
+    // the wire goes in after a mistake: no advice to use a button that is switched off
+    await p.evaluate(()=>{ __t.load('subclavian',3); __t.nset.ang=50; __t.placeNeedle(); const S=__t.sim; let i=0; while(i++<600&&!S.stats.lung) __t.moveNeedle(S.needle.len+.02); i=0; while(i++<600&&!(vesselDist(S.targetV(),S.needle.tip)<-.05)) __t.moveNeedle(S.needle.len-.02); }); await frames(p); assert.match((await st()).fault,/pleura/);
+    await p.click('#wire'); await frames(p); assert.equal(await p.isDisabled('#out'),true); assert.equal((await st()).fault,'','no Withdraw advice while the wire is in'); assert.match(await txt(p,'#tally'),/pleura punctured once/); await p.close(); };
+
+  const swell=async()=>{ const p=await open('ij'); const aim=()=>p.evaluate(()=>{ const T=__t,S=T.sim; T.load('ij',3); const t=S.targetV(),c=vesselPoint(t,(S.pose.y-t.a[1])/t.d[1]); S.pose.x=c[0]; S.basis=basisOf(S.pose,S.sc.skin); T.nset.stand=c[2]; T.placeNeedle(); }),through=n=>p.evaluate(n=>{ const S=__t.sim; let i=0; while(i++<600&&S.stats.post<n) __t.moveNeedle(S.needle.len+.02); return S.stats.post; },n);
+    const D=()=>p.evaluate(()=>vesselDist(__t.sim.targetV(),__t.sim.needle.tip)),until=(up,ms=8000)=>p.waitForFunction(up=>{const d=vesselDist(__t.sim.targetV(),__t.sim.needle.tip);return up?d<-.03:d>.04},up,{timeout:ms});
+    await aim(); await p.evaluate(()=>{__t.sim.press=.45}); await frames(p,12); assert.equal(await through(1),1); await p.evaluate(()=>{__t.sim.press=0}); await until(true); await frames(p); assert.equal(await p.isVisible('#fault'),false,'blood is back after letting the probe up'); assert.equal(await through(2),2,'let up, then through again'); await frames(p); assert.equal(await p.isVisible('#fault'),true);
+    // the vein swells round the tip, then shrinks again: the mistake is back on screen, and is not counted twice
+    await aim(); await p.evaluate(()=>{__t.sim.press=0}); await frames(p,12); assert.equal(await through(1),1); assert.ok(await D()>.03); await p.click('#valsalva'); await until(true); await frames(p); assert.equal(await p.isVisible('#fault'),false); await until(false,20000); await frames(p); assert.equal(await p.isVisible('#fault'),true,'the vein has left the tip behind'); assert.equal(await p.evaluate(()=>__t.sim.stats.post),1); await p.close(); };
+
+  // the needle passes beside the vein with its tip in view. Forward must not be highlighted on the way to the pleura
+  const miss=async()=>{ const p=await open('subclavian'); const r=await p.evaluate(()=>{ const T=__t,S=T.sim,out=[]; for(const off of[0,.5,-.5,-.8,-1.1]){ T.load('subclavian',3); const e=S.basis.e0; S.pose.x+=e[0]*off; S.pose.y+=e[1]*off; S.basis=basisOf(S.pose,S.sc.skin); T.nset.ang=50; T.placeNeedle(); let first,last; for(let i=0;i<200&&!S.stats.lung&&!S.stats.bone&&!S.stats.post;i++){ T.moveNeedle(S.needle.len+.03); S.preFrame(); if(S.stats.lung) break; last=[T.guide.action,T.guide.tip.state]; first=first||last; } out.push([off,S.stats.lung,first,last]); } return out; });
+    assert.equal(r[0][2][0],'fwd','aimed at the vein: '+JSON.stringify(r[0])); const hit=r.slice(1).filter(q=>q[1]); assert.ok(hit.length>=2,'some of these reach the pleura: '+JSON.stringify(r)); for(const q of hit) assert.notEqual(q[3][0],'fwd',JSON.stringify(q)); await p.close(); };
+
+  // a new patient, or the same step again, never starts with step 1 already done
+  const start=async()=>{ const p=await open('subclavianshort'); for(const id of ['subclavianshort','piv','femoralv','axillary']){ const n=await p.evaluate(async id=>{ __t.load(id); let n=0; for(let i=0;i<25;i++){ __t.newPatient(); if(__t.mod.steps[0].ok(__t.sim)) n++; } return n; },id); assert.equal(n,0,`${id}: ${n} of 25 new patients started on target`); } for(let i=0;i<4;i++){ await p.click('#newpt'); await p.waitForTimeout(2500); assert.equal(await p.evaluate(()=>__t.step),0,'nothing touched, nothing done'); } await p.close(); };
+
+  const only=process.argv[2],all={pleura,beam,nerve,phone,again,swell,miss,start}; if(only){ await all[only](); console.log(only,'ok'); return; }
+  await Promise.all([pleura(),beam(),nerve(),phone()]); await Promise.all([again(),swell(),miss(),start()]); console.log('needle safety ok');
 }finally{ await b.close(); } })().catch(e=>{console.error(e);process.exitCode=1});
