@@ -24,8 +24,8 @@
   <button id="about" class="quiet" aria-label="Help and sources" title="Help, clinical notes and sources"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span>Help and sources</span></button>
 </header>
 <main>
-  <section id="scan" aria-label="Ultrasound screen">
-    <div id="stage">
+  <section id="scan" aria-label="Scanner">
+    <div id="stage" role="region" aria-label="Ultrasound screen">
       <canvas id="gl"></canvas><canvas id="ov" tabindex="0" aria-label="Live ultrasound image"></canvas>
       <p id="wait">Warming up the scanner. The first image takes a few seconds.</p>
       <span id="examBadge" class="exam-badge" hidden>TEST MODE · Hints &amp; labels off</span>
