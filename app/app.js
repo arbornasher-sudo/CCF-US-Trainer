@@ -7,7 +7,7 @@ let sim,mod,step=0,hold=0,drag=null,hover=null,hoverName='',hoverT=0,kase=null,r
 const cine=[],CINE_MAX=32; let cineIdx=-1,cinePlay=false,cineLast=0;
 const ov=$('ov'),map=$('map'),gl=$('gl');
 /* more: said by screen readers only */
-const toast=(t,bad,more)=>{const e=$('toast');e.setAttribute('role',bad?'alert':'status');e.setAttribute('aria-live',bad?'assertive':'polite');e.textContent=t;if(more){const s=document.createElement('span');s.className='sr-only';s.textContent=' '+more;e.append(s)}e.className=bad?'on bad':'on';window.ANIM?.toast?.(e,bad);clearTimeout(toast.t);toast.t=setTimeout(()=>{e.className='';e.textContent=''},bad?5200:2800)};
+const toast=(t,bad,more)=>{const e=$('toast');e.setAttribute('role',bad?'alert':'status');e.setAttribute('aria-live',bad?'assertive':'polite');e.textContent=t;if(more){const s=document.createElement('span');s.className='sr-only';s.textContent=' '+more;e.append(s)}e.className=bad?'on bad':'on';window.ANIM?.toast?.(e,bad);clearTimeout(toast.t);toast.t=setTimeout(()=>{e.classList.remove('on');toast.t=setTimeout(()=>{e.className='';e.textContent=''},250)},bad?5200:2800)};
 /* the phone tabs. Only on phones are the panels tab panels: on wider screens all of them show, as named sections */
 const phone=matchMedia('(max-width:640px)'),mtabs=[...document.querySelectorAll('#mobTabs [data-mtab]')];
 const setMTab=tab=>{ document.body.dataset.mtab=tab; mtabs.forEach(b=>{ b.setAttribute('aria-selected',b.dataset.mtab===tab); b.tabIndex=b.dataset.mtab===tab?0:-1; }); };
@@ -595,14 +595,14 @@ function overlay(){ const c=ov.getContext('2d'),W=ov.width,H=ov.height,d=W/ov.cl
   FM(11.5,500); c.fillStyle='#dceef6'; c.textAlign='right';
   for(let z=st;z<=sim.depth+.01;z+=st){
     const y=start+z*sim.ppc;
-    c.fillRect(rEdge-8*d,y,8*d,d); c.fillText(+z.toFixed(1),rEdge-11*d,y+4*d);
+    c.fillRect(rEdge-8*d,y,8*d,d); c.fillText(+z.toFixed(1),rEdge-11*d,Math.min(y+4*d,H-25*d)); // stay above the side labels
   }
   const f=start+sim.depth*(m.focusFrac??.5)*sim.ppc;
   c.fillStyle='#ff8447'; c.beginPath(); c.moveTo(rEdge-9*d,f); c.lineTo(rEdge,f-5*d); c.lineTo(rEdge,f+5*d); c.fill();
   // Predicted short-axis needle intersection depth marker on depth ruler (study mode)
   if(mod.kind==='line'&&mod.plane==='out'&&!exam&&!postCheck&&!sim.wire&&sim.needle&&sim.needle.len<.05&&m.mode==='b'){
     const predZ=nset.stand*Math.tan(nset.ang*RAD);
-    if(predZ>0&&predZ<sim.depth){ const py=start+predZ*sim.ppc; c.save(); c.strokeStyle='#38bdf8'; c.lineWidth=1.8*d; c.beginPath(); c.moveTo(rEdge-14*d,py); c.lineTo(rEdge-2*d,py); c.stroke(); c.fillStyle='#38bdf8'; c.beginPath(); c.arc(rEdge-15*d,py,2.8*d,0,7); c.fill(); c.restore(); }
+    if(predZ>0&&predZ<sim.depth){ const py=start+predZ*sim.ppc,zl=Math.round(predZ/st)*st,x0=zl>0&&zl<=sim.depth+.01&&Math.abs(zl-predZ)*sim.ppc<8*d?6:15; /* shorter beside a depth number, so the number stays readable */ c.save(); c.strokeStyle='#38bdf8'; c.lineWidth=1.8*d; c.beginPath(); c.moveTo(rEdge-(x0-1)*d,py); c.lineTo(rEdge-(x0>6?2:0)*d,py); c.stroke(); c.fillStyle='#38bdf8'; c.beginPath(); c.arc(rEdge-x0*d,py,2.8*d,0,7); c.fill(); c.restore(); }
   }
   // Translucent vertical TGC depth curve beside depth scale whenever TGC is non-zero
   if(m.tgc&&m.tgc.some(v=>v!==0)&&m.mode==='b'){
@@ -623,10 +623,11 @@ function overlay(){ const c=ov.getContext('2d'),W=ov.width,H=ov.height,d=W/ov.cl
   // A frozen frame keeps the orientation and view it was acquired with.
   if(!m.frozen){ overlay.rotation=sim.pose.rot; overlay.view=null; }
   const r=((overlay.rotation%360)+360)%360,E=sim.sc.edges,longAxis=['lung','ruq','luq'].includes(sim.key);
-  const angle=(r+(longAxis?90:0))%360,side=angle<40||angle>320?0:Math.abs(angle-180)<40?1:-1;
-  if(m.mode==='b'&&E[0]&&sim.key!=='phantom'&&side>=0){
+  const angle=(r+(longAxis?90:0))%360,side=angle<40||angle>320?0:Math.abs(angle-180)<40?1:-1,
+    turned=sim.sc.ends?Math.abs(angle-270)<40?0:Math.abs(angle-90)<40?1:-1:-1,L=side>=0?[E[side],E[1-side]]:turned>=0?[sim.sc.ends[turned],sim.sc.ends[1-turned]]:null;
+  if(m.mode==='b'&&E[0]&&sim.key!=='phantom'&&L){
     const pill=(txt,x,align)=>{ const tw=c.measureText(txt).width+10*d,px=align==='left'?x:x-tw; c.fillStyle='rgba(4,10,14,0.72)'; c.beginPath(); c.roundRect(px,H-23*d,tw,18*d,4*d); c.fill(); c.fillStyle='#e2f2fa'; c.textAlign='left'; c.fillText(txt,px+5*d,H-10*d); };
-    pill(E[side],xOff+10*d,'left'); pill(E[1-side],W-10*d,'right');
+    pill(L[0],xOff+10*d,'left'); pill(L[1],W-10*d,'right');
   }
   // Compact probe orientation body-marker icon in the lower-left HUD corner (also shown on heart)
   if(m.mode==='b'&&!compact&&!dual&&sim.key!=='phantom'){
