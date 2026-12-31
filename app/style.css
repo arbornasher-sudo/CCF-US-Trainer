@@ -338,7 +338,7 @@ input[type=range]::-moz-range-thumb{
   display:grid;grid-template-columns:34px 1fr;align-items:center;gap:8px;
   font:600 11px/1 var(--font-mono);color:var(--muted);
 }
-.tgc-grid input{height:20px;margin:0}
+.tgc-grid input{height:24px;margin:0}
 
 /* Patient & Scenario Strip */
 #patients button,#patients select{min-height:33px;font-size:13px;padding:0 9px}
@@ -656,6 +656,9 @@ dialog.keysd{width:min(680px,94vw)}
   dialog#info .row{display:none!important}
 }
 
+/* the lesson name in a progress row is a button that looks like text */
+.row-go{min-height:0;padding:4px 0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left}
+.row-go:hover:not(:disabled){background:none;color:var(--cyan);text-decoration:underline}
 dialog.pickd{width:min(980px,94vw);padding:20px 22px 24px}
 .pickd .top{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;margin-bottom:8px}
 .pickd .top p{flex:1;margin:0;color:var(--soft)}
