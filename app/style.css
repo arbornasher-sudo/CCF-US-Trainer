@@ -153,13 +153,14 @@ nav button{border-radius:0;min-height:var(--h-md)}
 #prevL{border-radius:var(--radius-sm) 0 0 var(--radius-sm)}
 #nextL{border-radius:0 var(--radius-sm) var(--radius-sm) 0}
 #pick{
-  flex:0 1 340px;margin:0 -1px;justify-content:flex-start;text-align:left;
+  flex:0 1 380px;margin:0 -1px;justify-content:flex-start;text-align:left;
   padding:0 12px;gap:0 10px;
   background:linear-gradient(180deg,var(--btn-lo),var(--card));
   border-color:var(--border-hi);
 }
 #pick span{font-weight:500;color:var(--teal);font-size:var(--t-sm);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
 #pick b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3;font-weight:600}
+@media(min-width:1181px) and (max-width:1279px){#pick span{display:none}} /* leaves room for the longest lesson title */
 button.quiet[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 /* orange is kept for what to do next, the probe marker and the needle. A setting that is on is blue */
 #exam.quiet[aria-pressed=true],#exam[aria-pressed=true]{background:linear-gradient(180deg,var(--sky-hi),var(--cyan));border-color:var(--sky-hi);color:var(--on-ink)}
@@ -375,7 +376,8 @@ input[type=range]::-moz-range-thumb{
 #patients .hot{background:linear-gradient(180deg,var(--btn-hi),var(--btn-lo));color:var(--ink);border-color:var(--border-hi);box-shadow:none}
 #patients .hot:hover{background:linear-gradient(180deg,var(--btn-hover),var(--btn-hi))}
 #patients label{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-sm)}
-#patients select{max-width:168px;text-overflow:ellipsis;background-color:var(--surface-2)}
+#patients .patl{max-width:100%}
+#patients select{min-width:0;max-width:100%;text-overflow:ellipsis;background-color:var(--surface-2)}
 .man-seg button{min-height:var(--h-sm);font-size:var(--t-sm);padding:0 9px;background:rgba(18,42,54,.8);border-color:var(--border)}
 .wins button.seen::after{content:" ✓";color:var(--ok);font-size:var(--t-xs)}
 .wins button.on.seen::after{color:#065f46}

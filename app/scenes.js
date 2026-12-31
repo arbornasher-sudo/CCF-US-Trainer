@@ -18,7 +18,7 @@ const SCENES={
  ij:{probe:'linear',half:1.9,depth:4,maxD:7,range:[-3.5,3.2,-4,4],pose:{x:1.7,y:-1.2,rot:16,tilt:0,rock:0},skin:flat,edges:['Medial','Lateral'],
   vessels:[ves('Internal jugular vein',0,[.42,0,1.7],[.02,1,.03],[.76,.48],{target:1,comp:1}),ves('Common carotid artery',1,[-.66,0,2.08],[-.03,-1,-.02],.34,{v:70}),ves('External jugular vein',0,[1.95,0,.33],[-.05,1,0],[.13,.07],{comp:1.1})],
   solid:p=>solidAt('ij',p)},
- subclav:{probe:'linear',half:1.9,depth:4.5,maxD:7,range:[-4,4,-3,2],pose:{x:-.6,y:-.8,rot:0,tilt:0,rock:0},skin:flat,edges:['Lateral','Medial'],
+ subclav:{probe:'linear',half:1.9,depth:4.5,maxD:7,range:[-4,4,-3,2],pose:{x:-.6,y:-.8,rot:0,tilt:0,rock:0},skin:flat,edges:['Lateral','Medial'],ends:['Head','Feet'],
   vessels:[ves('Axillary-subclavian vein',0,[0,-.4,2.1],[.93,.33,-.04],[.5,.43],{target:1,comp:.75}),ves('Axillary-subclavian artery',1,[0,.55,2.5],[-.94,-.3,.0],.33,{v:75}),ves('Thoracoacromial branch',1,[-1.4,0,1.52],[.3,-1,0],.07,{v:30,t:[-2,2]})],
   solid:p=>solidAt('subclav',p)},
  femoral:{probe:'linear',half:1.9,depth:5,maxD:9,range:[-4,3.5,-4.5,4.5],pose:{x:-.9,y:-.6,rot:-10,tilt:0,rock:0},skin:flat,edges:['Lateral','Medial'],
