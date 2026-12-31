@@ -8,7 +8,7 @@ A browser simulator that trains clinicians who are new to bedside ultrasound. Th
 
 The owner's goals, in their own words: "ultrarealistic", to "help with provider onboarding", "as realistic anatomically" as possible, and "the best in its class". They also asked for direct hands-on control of the probe and needle, no jitter while dragging, and steady improvement of graphics, animation and interface.
 
-Twelve lessons: machine basics; internal jugular, subclavian (long and short axis) and femoral vein lines; radial, axillary and femoral arterial lines; cardiac views; fluid status; lung; FAST trauma exam.
+Seventeen lessons: machine basics; internal jugular, subclavian (long and short axis) and femoral vein lines; radial, axillary and femoral arterial lines; peripheral IV; two-point DVT scan; cardiac views; fluid status; lung; FAST trauma exam; RUSH shock exam; bladder volume; abdominal aorta.
 
 ## Run it
 
@@ -16,7 +16,7 @@ Twelve lessons: machine basics; internal jugular, subclavian (long and short axi
 
 There is no build step and there are no runtime dependencies. It needs WebGL2 and `DecompressionStream` (any current browser). The Barlow font loads from Google Fonts, with a fallback if offline. Do not open `index.html` by double-clicking; serve it.
 
-Open a lesson directly with its id: `#basics #ij #subclavian #subclavianshort #femoralv #radial #axillary #femorala #heart #fluid #lung #fast`.
+Open a lesson directly with its id: `#basics #ij #subclavian #subclavianshort #femoralv #radial #axillary #femorala #heart #fluid #lung #fast #piv #dvt #bladder #aorta #rush`.
 
 ## Folder map
 
@@ -30,6 +30,7 @@ Open a lesson directly with its id: `#basics #ij #subclavian #subclavianshort #f
 | `app/sim.js` | One `Sim` object: machine settings, probe pose, patient, needle, one frame per `tick` |
 | `app/patient.js` | 3D patient, probe, needle, drape, camera, grab handles |
 | `app/maps.js` | Flat drawing used if the 3D patient cannot start, plus labels |
+| `app/coach.js` | Needle guidance (`tipState`), lesson result (`lessonResult`) and the next lesson to suggest (`nextAdvice`). No page or graphics code, so Node can test it |
 | `app/app.js` | Interface: lesson flow, pointer, touch and keyboard input, needle logic, quiz, test mode, progress |
 | `app/anat*.js`, `app/body.js` | **Generated data. Never edit by hand.** `anat` needle sites, `anat2` heart, `anat3` lung, `anat4` FAST windows, `body` skin |
 | `app/t.html` | Bare canvas used by `tests/tools/`. Not part of the product |
@@ -73,6 +74,9 @@ The first run downloads the source meshes from GitHub at a fixed commit. A rebui
 5. **Slow machines.** 3D breathing runs only on fast machines (`MAP.fast`), because it cut the frame rate badly under software rendering.
 6. **Generated files** are only changed through `anatomy-build/`.
 7. **Plain wording.** Interface text uses short sentences and plain words, in British spelling, as in the existing lessons.
+8. **The app never says an action is safe.** It says what can be seen. The needle messages come only from `tipState()` in `coach.js`.
+9. **Text sizes, control heights and colours** come from the tokens at the top of `style.css`. Orange is only for what to do next, the probe marker and the needle. A setting that is on is blue.
+10. **Keyboard focus.** Redraw a panel with `redraw()`, and call `refocus()` after hiding a control, so that focus never drops to the top of the page.
 
 ## Clinical content
 
@@ -105,7 +109,10 @@ Assumed and never confirmed by the owner:
 
 Run a single check with `node serve.js` running in another terminal, from inside `tests/`: `node lesson.js ij`. Output and screenshots go to `tests/out/`.
 
-- `lesson.js` and `fast-lesson.js` complete whole lessons, start to finish.
+- `lesson.js`, `fast-lesson.js` and `new-lessons.js` complete whole lessons, start to finish.
+- `coach.js` needs no browser. It checks the needle messages, the lesson results and advice, the wording rules, and the style tokens.
+- `needle-safety.js`, `vitals.js` and `progress.js` check needle mistakes, heart rates that match the patient story, and what counts as finished.
+- `frame.js` checks the image size and that it stays in view. `keyboard.js` checks focus, names and the phone tabs.
 - `probe-drag.js`, `needle-drag.js`, `probe-touch.js` and `needle-touch.js` use the mouse and touch handles.
 - `layout.js` and `animation.js` print measurements. Page width must equal the window width.
 - `tools/screenshot.js <lesson> <width> <height> - <name>` takes a screenshot. `tools/render.js` draws single ultrasound frames through `t.html`. `tools/find-pose.js` searches for probe positions that show chosen structures.
@@ -116,15 +123,15 @@ Run a single check with `node serve.js` running in another terminal, from inside
 
 ## Known limits
 
+- The drawn bladders hold about a quarter of the volume in the patients' names (see `REVIEW`). The owner has to choose which one to change.
 - Tested only in headless Chromium with software rendering, at desktop and 390 px. Never tried on a real phone or graphics card.
-- One adult male body. The pelvis is male only. The armpit surface is made up.
+- One adult male body. The uterus behind the Female pelvis button is modelled by hand. The armpit surface is made up.
 - Hand-modelled or adjusted, not mapped: nerves, thyroid, lymph nodes, pleura, wrist flexor tendon, heart valves, inside of the kidneys, bladder shape.
-- **The Save image button is hidden outside Claude.** `app.js` uses `window.claude.use('downloads')`. For normal hosting, replace it with an ordinary download link.
 - Progress is stored in the browser only (`localStorage`, key `ust1`). There are no accounts and no server.
 
 ## Ideas not built
 
-More lung pathology; catheter and dilator steps; left-side subclavian; a female pelvis. The owner's first list of topics ended with a comma, so a topic may be missing. Ask them.
+More lung pathology; catheter and dilator steps; left-side subclavian; a mapped female pelvis. The owner's first list of topics ended with a comma, so a topic may be missing. Ask them.
 
 ## Hosting
 
