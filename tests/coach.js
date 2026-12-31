@@ -35,4 +35,11 @@ const modules=[{id:'a',title:'First'},{id:'b',title:'Second'}],tip=(done,lines=[
 assert.equal(tip({}),'Next: First.'); assert.equal(tip({a:1}),'Next: Second.'); assert.equal(tip({b:1}),'Next: First.');
 assert.match(tip({a:1,b:1}),/^All lessons finished\./);
 assert.match(tip({},[{art:1}]),/artery/i); assert.match(tip({},[{post:1}]),/back wall/i); assert.match(tip({},[{vis:64}]),/tip/i); assert.equal(tip({},[{vis:65}]),'Next: First.');
+
+// one scale for text, control heights and colours
+const css=require('fs').readFileSync(__dirname+'/../app/style.css','utf8').replace(/\/\*[\s\S]*?\*\//g,''),end=css.indexOf('}'),rules=css.slice(end);
+assert.deepEqual([...rules.matchAll(/font-size:([^;}]+)/g)].map(m=>m[1]).filter(v=>!/^var\(--t-\w+\)$/.test(v)),[],'font sizes use --t-*');
+assert.deepEqual([...rules.matchAll(/font:[^;}]*?([\d.]+px)/g)].map(m=>m[0]),[],'font shorthands use --t-*');
+assert.deepEqual([...rules.matchAll(/min-height:([\d.]+)px/g)].map(m=>+m[1]).filter(v=>v>=24&&v<=56),[],'control heights use --h-*');
+const hex=rules.match(/#[0-9a-f]{3,8}\b(?=[^{]*})/gi)||[]; assert.ok(hex.length<=40,hex.length+' colours outside :root, at most 40');
 console.log('coach ok');
