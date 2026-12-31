@@ -107,21 +107,23 @@ const DVTS={
  gsv:{name:'Saphenofemoral junction clot',clotAt:'Great saphenous vein',vignette:'52-year-old with a tender, firm cord along the upper inner thigh near the groin.'}};
 /* Integrated RUSH / Shock capstone patients. */
 const SHOCKS={
- hypo:{name:'Hypovolaemic shock (bleeding)',heart:'dry',lung:'normal',trauma:'liver',vignette:'58-year-old after a fall. BP 76/44, HR 122, cool skin, tender right abdomen.'},
- cardio:{name:'Cardiogenic shock (LV failure)',heart:'lvf',lung:'b',trauma:'neg',vignette:'71-year-old with chest tightness and crackles. BP 82/54, HR 104, SpO2 89%.'},
- pe:{name:'Obstructive shock (massive PE)',heart:'rvf',lung:'normal',trauma:'neg',vignette:'64-year-old after knee surgery with sudden breathlessness. BP 78/48, HR 118, SpO2 88%.'},
- tamp:{name:'Obstructive shock (tamponade)',heart:'tamp',lung:'normal',trauma:'heart',vignette:'52-year-old with muffled heart sounds and raised neck veins. BP 74/52, HR 128.'},
- ptx:{name:'Obstructive shock (tension PTX)',heart:'dry',lung:'ptx',trauma:'ptx',vignette:'36-year-old with sudden chest pain after a central line. BP 72/40, HR 132, quiet right chest.'},
- sepsis:{name:'Distributive shock (sepsis)',heart:'normal',lung:'con',trauma:'neg',vignette:'69-year-old with fever 39.2 °C and cough. BP 78/42, HR 116, warm peripheries.'}};
+ hypo:{name:'Hypovolaemic shock (bleeding)',hr:122,heart:'dry',lung:'normal',trauma:'liver',vignette:'58-year-old after a fall. BP 76/44, HR 122, cool skin, tender right abdomen.'},
+ cardio:{name:'Cardiogenic shock (LV failure)',hr:104,heart:'lvf',lung:'b',trauma:'neg',vignette:'71-year-old with chest tightness and crackles. BP 82/54, HR 104, SpO2 89%.'},
+ pe:{name:'Obstructive shock (massive PE)',hr:118,heart:'rvf',lung:'normal',trauma:'neg',vignette:'64-year-old after knee surgery with sudden breathlessness. BP 78/48, HR 118, SpO2 88%.'},
+ tamp:{name:'Obstructive shock (tamponade)',hr:128,heart:'tamp',lung:'normal',trauma:'heart',vignette:'52-year-old with muffled heart sounds and raised neck veins. BP 74/52, HR 128.'},
+ ptx:{name:'Obstructive shock (tension PTX)',hr:132,heart:'dry',lung:'ptx',trauma:'ptx',vignette:'36-year-old with sudden chest pain after a central line. BP 72/40, HR 132, quiet right chest.'},
+ sepsis:{name:'Distributive shock (sepsis)',hr:116,heart:'normal',lung:'con',trauma:'neg',vignette:'69-year-old with fever 39.2 °C and cough. BP 78/42, HR 116, warm peripheries.'}};
 const RWINDOWS={heart:'Heart (Pump)',lung:'Lung',ruq:'Right flank',pelvis:'Pelvis'};
 
+/* The heart of a trauma or shock patient, beating at the rate in that patient's story (hr) when the story gives one. */
+const patientHeart=(key,hr)=>({...HEARTS[key],hr:hr??HEARTS[key].hr});
 /* Trauma patients. ruq, luq and pelvis are how much free fluid shows in each window (0 to 1), chest is blood above the right diaphragm. */
 const TRAUMA={
- neg:{name:'No free fluid',ruq:0,luq:0,pelvis:0,vignette:'31-year-old belted driver in a low-speed collision. BP 124/76, HR 82, mild abdominal bruising.'},
- liver:{name:'Blood around the liver',ruq:.66,luq:0,pelvis:.7,vignette:'43-year-old motorcyclist with right upper abdominal tenderness. BP 92/58, HR 116.'},
- spleen:{name:'Blood around the spleen',ruq:.3,luq:.52,pelvis:.8,vignette:'27-year-old cyclist struck on the left flank. BP 88/54, HR 120, left shoulder tip pain.'},
- pelvic:{name:'Blood low in the pelvis only',ruq:0,luq:0,pelvis:1.1,vignette:'38-year-old after a fall from height with lower abdominal pain. BP 96/62, HR 110.'},
- heart:{name:'Blood around the heart',ruq:0,luq:0,pelvis:0,heart:'tamp',vignette:'26-year-old with a central anterior chest wound. BP 78/50, HR 128, distended neck veins.'},
+ neg:{name:'No free fluid',hr:82,ruq:0,luq:0,pelvis:0,vignette:'31-year-old belted driver in a low-speed collision. BP 124/76, HR 82, mild abdominal bruising.'},
+ liver:{name:'Blood around the liver',hr:116,ruq:.66,luq:0,pelvis:.7,vignette:'43-year-old motorcyclist with right upper abdominal tenderness. BP 92/58, HR 116.'},
+ spleen:{name:'Blood around the spleen',hr:120,ruq:.3,luq:.52,pelvis:.8,vignette:'27-year-old cyclist struck on the left flank. BP 88/54, HR 120, left shoulder tip pain.'},
+ pelvic:{name:'Blood low in the pelvis only',hr:110,ruq:0,luq:0,pelvis:1.1,vignette:'38-year-old after a fall from height with lower abdominal pain. BP 96/62, HR 110.'},
+ heart:{name:'Blood around the heart',hr:128,ruq:0,luq:0,pelvis:0,heart:'tamp',vignette:'26-year-old with a central anterior chest wound. BP 78/50, HR 128, distended neck veins.'},
  chest:{name:'Blood in the right chest',ruq:0,luq:0,pelvis:0,chest:.8,lung:'eff',vignette:'47-year-old with blunt right rib fractures, SpO2 90%, dullness at the right base.'},
  ptx:{name:'Collapsed right lung',ruq:0,luq:0,pelvis:0,lung:'ptx',vignette:'33-year-old after chest trauma with absent right breath sounds and SpO2 89%.'}};
 const FLANK={ruq:1,luq:1,pelvis:1};
