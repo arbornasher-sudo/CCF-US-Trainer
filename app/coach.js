@@ -1,12 +1,15 @@
 /* What the trainer tells the learner, decided here without the page or the simulator, so it can be checked on its own.
    Rule: say what can be seen. Never say that an action is safe. */
 
-/* Where the needle tip is in the image. crossing is the result of needleCrossing(), or null. */
+/* Where the needle tip is in the image. crossing is the result of needleCrossing(), or null. short fits on the image, text goes in the needle panel. */
 function tipState({plane,crossing,seen}){
-  if(plane==='in') return seen?{state:'seen',text:'Tip in view. Check what lies ahead of it.'}:{state:'off',text:'Tip not in view. Stop, then fan or slide the probe until you see it.'};
-  if(!crossing||!crossing.inSeg) return {state:'off',text:'Tip not in the beam. Slide or fan the probe toward the needle.'};
-  if(crossing.past>.16) return {state:'shaft',text:`You are seeing the shaft. The tip is ${Math.round(crossing.past*10)} mm deeper. Slide the probe ahead.`};
-  return {state:'seen',text:'Tip in view. Check what lies ahead of it.'}; }
+  const SEEN={state:'seen',short:'Tip in view',text:'Tip in view. Check what lies ahead of it.'},OFF={state:'off',short:'Tip not in the beam',text:'Tip not in the beam. Slide or fan the probe toward the needle.'};
+  if(plane==='in') return seen?SEEN:{state:'off',short:'Tip not in view',text:'Tip not in view. Stop, then fan or slide the probe until you see it.'};
+  if(!crossing||!crossing.inSeg) return OFF;
+  if(crossing.past<=.16) return crossing.tipInBeam===false?OFF:SEEN;
+  if(crossing.shaftIn===false) return OFF;
+  const mm=Math.round(crossing.past*10);
+  return {state:'shaft',short:`Shaft in view. Tip ${mm} mm deeper`,text:`You are seeing the shaft. The tip is ${mm} mm deeper. Slide the probe ahead.`}; }
 
 /* The one needle button to highlight, or null. Test mode gives no hints. */
 function primaryAction({exam,step,wire,confirmed,fault,inTarget,inVessel,len,press,tip}){

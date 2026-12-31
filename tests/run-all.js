@@ -15,6 +15,7 @@ const jobs=[
   ['probe-drag.js','ij,heart',['press 0.','menu']],['probe-drag.js','fast',['press 0.','menu']],
   ['needle-drag.js','ij,radial',['menu Forward 2 mm','out ang']],
   ['probe-touch.js','',['hold menu open true']],['needle-touch.js','',['in vein Dark blood']],
+  ['needle-safety.js','',['needle safety ok']],
   ['layout.js','',['crossed the pleura','390 0,390']],
   ['animation.js','heart',['reset ']],['animation.js','pick',['picked radial,false']],['animation.js','anim',['anim ok']],['animation.js','calm',['calm ok']],
   ...['ij','fast'].flatMap(m=>['body','tail','turn'].map(k=>['drag-steadiness.js',m+' '+k,['0,-1 '+k+' held still: 0 ']])),

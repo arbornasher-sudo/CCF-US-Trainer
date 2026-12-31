@@ -320,13 +320,13 @@ return{
       c.save(); c.setLineDash([4*d,3*d]); c.strokeStyle='#ff8447'; c.lineWidth=1.8*d; c.beginPath(); c.moveTo(...crP); c.lineTo(...tipP); c.stroke(); c.setLineDash([]);
       c.strokeStyle='#38bdf8'; c.lineWidth=2.2*d; c.beginPath(); c.arc(crP[0],crP[1],6.5*d,0,7); c.stroke();
       c.strokeStyle='#ff5b4d'; c.fillStyle='rgba(255,91,77,0.32)'; c.beginPath(); c.arc(tipP[0],tipP[1],5.5*d,0,7); c.fill(); c.stroke(); c.restore();
-      dock(crP,'Beam sees shaft','#38bdf8',1); dock(tipP,`Actual tip +${Math.round(past*10)} mm`,'#ff9d8f',0);
+      dock(crP,'Shaft in view','#38bdf8',1); dock(tipP,`Tip ${Math.round(past*10)} mm deeper`,'#ff9d8f',0);
     } else if(inSeg){
       c.save(); c.strokeStyle='#6ee7b7'; c.fillStyle='rgba(110,231,183,0.28)'; c.lineWidth=2.2*d; c.beginPath(); c.arc(tipP[0],tipP[1],6.5*d,0,7); c.fill(); c.stroke(); c.restore();
-      dock(tipP,'Tip in beam','#6ee7b7',0);
+      dock(tipP,'Tip in view','#6ee7b7',0);
     } else {
       c.save(); c.setLineDash([3*d,3*d]); c.strokeStyle='#ffd24d'; c.lineWidth=1.8*d; c.beginPath(); c.arc(tipP[0],tipP[1],5.5*d,0,7); c.stroke(); c.restore();
-      dock(tipP,'Tip off beam','#ffd24d',0);
+      dock(tipP,'Tip not in the beam','#ffd24d',0);
     }
   }
   c.font=`600 ${12.5*d}px Barlow,sans-serif`; c.textAlign='center'; c.lineJoin='round';

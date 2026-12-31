@@ -145,11 +145,13 @@
     <span id="srGuide" class="sr-only" role="status" aria-live="polite"></span>
     <div id="needle" hidden>
       <div id="syringe" role="status"><span class="syr-txt">Needle at the skin.</span><span class="syr-bar" aria-hidden="true"><i></i></span></div>
+      <p id="fault" hidden></p>
       <p id="tipCoach" hidden></p>
+      <p id="tally" hidden></p>
       <span id="srTip" class="sr-only" role="status" aria-live="polite"></span>
       <label class="adv">Needle in <output id="lenO"></output><input id="len" type="range" min="0" max="7" step=".02"></label>
-      <div class="row three"><button id="back1">Back 2 mm</button><button id="fwd1" class="hot">Forward 2 mm</button><button id="out">Withdraw</button></div>
-      <div class="row needle-pri"><button id="wire">Thread wire</button><button id="confirm" class="hot">Confirm wire position</button></div>
+      <div class="row three"><button id="back1">Back 2 mm</button><button id="fwd1">Forward 2 mm</button><button id="out">Withdraw</button></div>
+      <div class="row needle-pri"><button id="wire">Thread wire</button><button id="confirm">Confirm wire position</button></div>
       <div class="row needle-util"><button id="reject" class="ghost">Do not use this vein</button><button id="dnttBtn" class="ghost study" aria-pressed="false" hidden>Tip-track drill</button></div>
       <div id="dnttBox" class="study" role="status" aria-live="polite" hidden></div>
       <p id="predict"></p>

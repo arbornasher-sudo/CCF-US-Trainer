@@ -432,6 +432,14 @@ input[type=range]::-moz-range-thumb{
 #tipCoach.ok{color:var(--ok);border-color:rgba(110,231,183,.38);background:rgba(10,42,36,.68)}
 #tipCoach.warn{color:var(--warn);border-color:rgba(255,132,71,.5);background:rgba(54,24,10,.72)}
 #tipCoach.off{color:var(--muted)}
+#fault{
+  display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;padding:8px 10px;border-radius:var(--radius-sm);
+  font-size:13px;font-weight:600;line-height:1.35;
+  border:1px solid rgba(255,157,143,.6);background:rgba(66,18,14,.82);color:#ffd6cf;
+}
+#fault[hidden]{display:none}
+#fault::before{content:"!";flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--bad);color:#3a0d08;font:800 12px/1 var(--font-ui)}
+#tally{margin:0 0 8px;font-size:12px;color:var(--soft)}
 #dnttBox{
   margin-top:8px;padding:8px 10px;border-radius:var(--radius-sm);
   background:rgba(12,42,56,.85);border:1px solid rgba(56,189,248,.35);

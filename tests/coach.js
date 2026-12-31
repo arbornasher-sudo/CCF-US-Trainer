@@ -5,6 +5,9 @@ const out=c=>tipState({plane:'out',crossing:c,seen:false}), inn=s=>tipState({pla
 assert.equal(out(null).state,'off'); assert.equal(out({inSeg:false,past:0}).state,'off');
 assert.equal(out({inSeg:true,past:.16}).state,'seen'); assert.equal(out({inSeg:true,past:.17}).state,'shaft');
 assert.match(out({inSeg:true,past:2.1}).text,/21 mm deeper/);
+// the tip or the shaft can cross the beam beside the image, where it cannot be seen
+assert.equal(out({inSeg:true,past:0,tipInBeam:false}).state,'off'); assert.equal(out({inSeg:true,past:1,shaftIn:false}).state,'off');
+assert.equal(out({inSeg:true,past:2.1}).short,'Shaft in view. Tip 21 mm deeper');
 assert.equal(inn(true).state,'seen'); assert.equal(inn(false).state,'off');
 for(const t of[out(null),out({inSeg:true,past:0}),out({inSeg:true,past:1}),inn(true),inn(false)]) assert.doesNotMatch(t.text,/safe/i);
 
