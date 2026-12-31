@@ -201,9 +201,9 @@ main,#scan{container-type:inline-size}
 #cineO{float:none;font:600 12.5px/1 var(--font-mono);color:var(--prep);min-width:44px;text-align:right}
 
 /* Hardware console bar */
-#bar,#patients{padding:9px 14px;background:linear-gradient(180deg,var(--hw-0),#080d10)}
+#bar{padding:9px 14px;background:linear-gradient(180deg,var(--hw-0),#080d10)}
 #bar{position:relative;display:block;border-top:1px solid var(--border)}
-#patients{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:7px 14px 9px;border-top:1px solid rgba(148,206,232,.1)}
+#patients{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:9px}
 .row{display:flex;flex-wrap:wrap;gap:7px 8px;align-items:center}
 
 .keys{display:flex;flex-wrap:wrap;gap:6px}
@@ -353,7 +353,14 @@ input[type=range]::-moz-range-thumb{
 .bcalc button{min-height:31px;padding:0 8px;font-size:12px}
 .bvol{font:700 13.5px/1 var(--font-mono);color:var(--ok);padding:0 4px}
 
-@container (max-width: 640px){
+/* laptops: all scanner keys on one row, to leave the height to the image */
+@container (min-width:520px) and (max-width:640px){
+  .keys{flex-wrap:nowrap}
+  .keys .seg{flex:3 1 170px}
+  .keys>button{flex:1 1 50px}
+  .keys .seg button,.keys>button{min-height:42px;font-size:12px;padding:2px}
+}
+@container (max-width:519.98px){
   .keys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
   .keys #freeze{grid-column:span 2;flex-direction:row;gap:6px}
   .keys .seg{grid-column:span 4}
@@ -374,10 +381,15 @@ input[type=range]::-moz-range-thumb{
 #map{width:100%;aspect-ratio:1/1;display:block;touch-action:none;cursor:grab}
 @media(min-width:1181px){
   #mapbox{position:sticky;top:-12px;z-index:2;margin:-12px -14px 0;border-radius:0;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+  #mapbox .cam-row{position:absolute;right:8px;bottom:8px;width:auto;padding:0;background:none}
+  #mapbox .cam-row button:not([aria-pressed=true]){background:rgba(7,19,27,.86)}
+  /* open image tuning beside the image, not on it. Its place is set in setTune() */
+  .tune-pop[popover]{position:fixed;inset:auto;margin:0;color:inherit}
+  .tune-pop[popover] .tune-cols{grid-template-columns:1fr}
 }
 @media(max-height:950px){#map{aspect-ratio:5/4}}
 #grip{
-  position:absolute;left:50%;bottom:10px;transform:translateX(-50%);margin:0;
+  position:absolute;left:50%;bottom:48px;transform:translateX(-50%);margin:0;
   padding:5px 12px;border-radius:999px;
   background:rgba(7,19,27,.9);color:#f0f8fc;
   border:1px solid rgba(148,206,232,.32);
@@ -406,7 +418,7 @@ input[type=range]::-moz-range-thumb{
 
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-top:9px}
 .tools button{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;font-size:13px;min-height:36px}
-.cam-row{margin-top:6px;width:100%}
+.cam-row{padding:6px 0 0;width:100%;background:var(--drape)}
 .cam-row button{flex:1;min-height:31px;font-size:12.5px;padding:0 6px}
 .pose-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .pose-bar button{min-height:31px;padding:0 6px;font-size:12px;white-space:nowrap}
@@ -776,12 +788,10 @@ dialog.pickd{width:min(980px,94vw);padding:20px 22px 24px}
 
   /* Show active tab cleanly */
   body[data-mtab="probe"] #bar,
-  body[data-mtab="probe"] #patients,
   body[data-mtab="probe"] #lesson{display:none}
   body[data-mtab="scanner"] #probe,
   body[data-mtab="scanner"] #lesson{display:none}
   body[data-mtab="lesson"] #bar,
-  body[data-mtab="lesson"] #patients,
   body[data-mtab="lesson"] #probe{display:none}
 
   #bar{padding:10px}
@@ -794,6 +804,7 @@ dialog.pickd{width:min(980px,94vw);padding:20px 22px 24px}
   #probe{border-right:0;padding:10px 12px 16px}
   #mapbox{margin:-10px -12px 0;border-radius:0}
   #map{aspect-ratio:5/4;border-radius:0}
+  #grip{bottom:60px}
   .tools{grid-template-columns:repeat(3,minmax(0,1fr))}
 
   /* Explicit 44px touch-target overrides (beats higher-specificity component classes) */

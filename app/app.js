@@ -8,7 +8,10 @@ const cine=[],CINE_MAX=32; let cineIdx=-1,cinePlay=false,cineLast=0;
 const ov=$('ov'),map=$('map'),gl=$('gl');
 const toast=(t,bad)=>{const e=$('toast');e.setAttribute('role',bad?'alert':'status');e.setAttribute('aria-live',bad?'assertive':'polite');e.textContent=t;e.className=bad?'on bad':'on';window.ANIM?.toast?.(e,bad);clearTimeout(toast.t);toast.t=setTimeout(()=>{e.className='';e.textContent=''},bad?5200:2800)};
 const setMTab=tab=>{ document.body.dataset.mtab=tab; document.querySelectorAll('#mobTabs [data-mtab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mtab===tab)); };
-const setTune=open=>{ const p=$('tuning'),b=$('tuneBtn'); if(!p||!b) return; p.hidden=!open; b.setAttribute('aria-expanded',!!open); };
+/* on wide screens the tuning panel opens over the 3D view, in the top layer so that no column can clip it. Browsers without popover show it over the image. */
+const setTune=open=>{ const p=$('tuning'),b=$('tuneBtn'); if(!p||!b) return; p.removeAttribute('popover'); p.removeAttribute('style'); p.hidden=!open; b.setAttribute('aria-expanded',!!open);
+  if(open&&innerWidth>1180&&p.showPopover){ const r=$('probe').getBoundingClientRect(); p.setAttribute('popover','manual'); p.showPopover(); Object.assign(p.style,{left:r.left+8+'px',top:r.top+8+'px',width:Math.min(398,r.width-16)+'px',maxHeight:r.height-16+'px'}); } };
+addEventListener('resize',()=>{ if(!$('tuning').hidden) setTune(true); });
 const cm=(x,d=1)=>x.toFixed(d)+' cm';
 /* Web Audio synthesizer for PW Doppler flow sound (muted until toggled by user) */
 const dopAudio=(()=>{ let ctx=null,gain=null,bp=null,lp=null,on=false;
@@ -348,7 +351,7 @@ document.querySelectorAll('[data-steer]').forEach(b=>b.onclick=()=>{sim.m.steer=
 document.querySelectorAll('[data-probe]').forEach(b=>b.onclick=()=>{ const pt=b.dataset.probe; sim.m.probe=pt===sim.sc.probe?null:pt; if(pt!=='linear') sim.m.steer=0; sim.freq=sim.m.freqs[pt]; sim.cal=null; sim.cals=[]; sim.eng.fresh=true; sim.eng.clearM(); refresh(); const msg={linear:'Linear probe (high frequency, flat footprint).',curved:'Curved probe (wide deep field).',phased:'Phased array (small footprint between ribs).'}[pt]; toast(pt!==sim.sc.probe?`${msg} Note: ${sim.sc.probe} is recommended here.`:msg); });
 document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{ P3.preset(b.dataset.cam); refresh(); });
 $('tuneBtn').onclick=()=>setTune($('tuning').hidden);
-$('tuneClose').onclick=()=>setTune(false);
+$('tuneClose').onclick=()=>{ setTune(false); $('tuneBtn').focus(); };
 $('focusRail').onclick=()=>{ const on=document.body.classList.toggle('focus-scan'); $('focusRail').setAttribute('aria-pressed',on); };
 $('gripHelp').onclick=()=>{ MAP.helpLabels=!MAP.helpLabels; $('gripHelp').setAttribute('aria-pressed',!!MAP.helpLabels); };
 $('clearCal').onclick=()=>{ sim.cal=null; sim.cals=[]; sim.ivcCalc=[]; refresh(); };

@@ -128,7 +128,6 @@
         </div>
       </div>
     </div>
-    <div id="patients" hidden></div>
   </section>
   <section id="probe" aria-label="Probe and needle">
     <div id="mapbox">
@@ -136,10 +135,11 @@
       <div id="cutLeg" hidden aria-hidden="true"><span><i class="c-vein"></i>Vein</span><span><i class="c-art"></i>Artery</span><span><i class="c-nerve"></i>Nerve</span><span><i class="c-mk"></i>Marker</span></div>
       <button id="gripHelp" class="map-chip" aria-pressed="false" aria-label="Show 3D handle guide" title="Show handle labels on the 3D view">?</button>
       <p id="grip" aria-hidden="true"></p>
+      <div class="cam-row seg mini-seg" role="group" aria-label="Camera angle"><button data-cam="front" aria-pressed="true">Operator</button><button data-cam="side" aria-pressed="false">Side angle</button><button data-cam="top" aria-pressed="false">Overhead</button></div>
     </div>
     <div class="tools"><button id="bigger" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-big"/></svg>Bigger</button><button id="cutaway" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-cutaway"/></svg>Cutaway</button><button id="guide" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-guide"/></svg>Guide me</button></div>
-    <div class="cam-row seg mini-seg" role="group" aria-label="Camera angle"><button data-cam="front" aria-pressed="true">Operator</button><button data-cam="side" aria-pressed="false">Side angle</button><button data-cam="top" aria-pressed="false">Overhead</button></div>
     <div class="pose-bar"><button id="reset" class="ghost">Reset probe</button><button id="flip" class="ghost">Turn 90°</button><button id="upright" class="ghost">Stand upright</button></div>
+    <div id="patients" hidden></div>
     <div id="tourBar" class="study" hidden></div>
     <p id="guideT" hidden></p>
     <span id="srGuide" class="sr-only" role="status" aria-live="polite"></span>
