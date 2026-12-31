@@ -38,3 +38,14 @@ function worstFault(list){ return Object.keys(FAULTS).map(k=>list.find(f=>f.kind
 /* Mistakes in this attempt, in words. Empty when there are none. */
 function tally(s){ const parts=[['lung','pleura punctured'],['art','artery punctured'],['post','back wall punctured'],['nerve','nerve touched'],['bone','bone or windpipe hit']].filter(([k])=>s[k]).map(([k,t])=>`${t} ${s[k]===1?'once':s[k]+' times'}`);
   return parts.length?`This attempt: ${parts.join(', ')}.`:''; }
+
+/* A lesson counts as finished only when no step was skipped. A wrong answer that was put right does not matter. */
+function lessonResult({skips}){ return skips?'viewed':'done'; }
+
+/* The one thing to work on next: needle mistakes first, then the first lesson not finished. lines are the saved line placements. */
+function nextAdvice({modules,done,lines}){
+  if(lines.some(r=>r.art>0)) return 'Work on: artery punctures. Check that the vein flattens, and keep the tip in view.';
+  if(lines.some(r=>r.post>0)) return 'Work on: back wall punctures. Try the tip-track drill in a short-axis line lesson.';
+  if(lines.some(r=>r.vis!=null&&r.vis<65)) return 'Work on: keeping the tip in view. It was in view for less than 65% of an advance.';
+  const next=modules.find(m=>!done[m.id]);
+  return next?`Next: ${next.title}.`:'All lessons finished. Keep in practice with mystery patients in Test mode.'; }

@@ -29,4 +29,10 @@ assert.equal(done('post',2.5),false); assert.equal(done('post',2.5,true),true); 
 assert.equal(worstFault([newFault('post',2),newFault('lung',3)]).kind,'lung'); assert.equal(worstFault([]),null);
 assert.equal(tally({lung:0,art:0,post:0,nerve:0,bone:0}),'');
 assert.equal(tally({lung:1,art:2,post:0,nerve:0,bone:0}),'This attempt: pleura punctured once, artery punctured 2 times.');
+
+assert.equal(lessonResult({skips:0}),'done'); assert.equal(lessonResult({skips:1}),'viewed');
+const modules=[{id:'a',title:'First'},{id:'b',title:'Second'}],tip=(done,lines=[])=>nextAdvice({modules,done,lines});
+assert.equal(tip({}),'Next: First.'); assert.equal(tip({a:1}),'Next: Second.'); assert.equal(tip({b:1}),'Next: First.');
+assert.match(tip({a:1,b:1}),/^All lessons finished\./);
+assert.match(tip({},[{art:1}]),/artery/i); assert.match(tip({},[{post:1}]),/back wall/i); assert.match(tip({},[{vis:64}]),/tip/i); assert.equal(tip({},[{vis:65}]),'Next: First.');
 console.log('coach ok');
