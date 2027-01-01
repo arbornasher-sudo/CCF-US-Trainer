@@ -28,11 +28,12 @@ Open a lesson directly with its id: `#basics #ij #subclavian #subclavianshort #f
 | `app/shaders.js` | GLSL: tissue textures, one scene function per site, and the image passes |
 | `app/engine.js` | WebGL2 setup, unpacking anatomy into 3D textures, running the passes, vector and vessel maths |
 | `app/sim.js` | One `Sim` object: machine settings, probe pose, patient, needle, one frame per `tick` |
-| `app/patient.js` | 3D patient, probe, needle, drape, camera, grab handles |
+| `app/patient.js` | 3D patient, gown and drape, landmarks, patient outline, probe, needle, camera, grab handles |
 | `app/maps.js` | Flat drawing used if the 3D patient cannot start, plus labels |
 | `app/coach.js` | Needle guidance (`tipState`), lesson result (`lessonResult`) and the next lesson to suggest (`nextAdvice`). No page or graphics code, so Node can test it |
 | `app/app.js` | Interface: lesson flow, pointer, touch and keyboard input, needle logic, quiz, test mode, progress |
 | `app/anat*.js`, `app/body.js` | **Generated data. Never edit by hand.** `anat` needle sites, `anat2` heart, `anat3` lung, `anat4` FAST windows, `body` skin |
+| `app/marks.js` | **Generated too.** Skin landmarks over mapped bones, for the gown-off view |
 | `app/t.html` | Bare canvas used by `tests/tools/`. Not part of the product |
 | `anatomy-build/` | Scripts that regenerate the data files |
 | `tests/` | Browser checks |
@@ -50,11 +51,22 @@ Passes run in this order: `hit` (first bone or gas on each scan line), `shade` (
 - Vessels at the needle sites are mathematical tubes in `SCENES`, so the shader and the needle logic agree. **If you change vessel geometry in GLSL, change its match in `engine.js` too**, and the other way round.
 - The heart uses distance fields that beat in the shader. Lung findings and free fluid are simulated, because the source anatomy has neither.
 
+## The gown and the whole body
+
+- `P3.gown` and the `whole` camera change only what `patient.js` draws. The probe, needle and scan must be the same with the gown on and off; `gown.js` checks this.
+- The probe rides on a height field, `s.H`. `bareSkin()` eases the body mesh onto that surface round the site, so the two never part. Keep both modes on the same `s.H`.
+- Every scene but the practice block has a frame `f` in `SC` that places it on the body. `toS()` and `toBody()` convert between the two.
+- The source skin has two layers. `prep.py` leaves the inner one out of `body.js`, because it pokes through wherever the app bends the skin.
+- The arms and the body are separate shells. `join()` makes their edges meet and `weld()` shares the shading there. `lift()` turns a point by where it is, not by which shell it is in, so the shoulder stays closed when the arm moves.
+- Keep big flat shapes such as the bed in small pieces. One huge triangle that reaches behind the camera can be drawn over everything.
+- The body has no genital detail, because `prep.py` smooths the pelvis. Keep it that way.
+
 ## Common changes
 
 - **Teaching text or a threshold:** edit `content.js`. A step is `{t, ok, tip}`, where `ok(sim)` returns true when the learner has done it. Questions are `Q(question, options, rightIndex, why)`.
 - **A new patient:** add to `PATIENTS`, `HEARTS`, `LUNGS` or `TRAUMA`, and to `CASES` if it can be a mystery patient.
 - **A new scene:** add to `SCENES` and `TISSUE` (scenes.js), `GLSL.scene` (shaders.js), `SC` (patient.js) and `MAP.view`, `MAP.draw` and labels (maps.js). Then add a lesson to `MODULES`.
+- **A landmark:** add it to `anatomy-build/marks.py`, run `bash build.sh skin`, then name it in `NEAR` or `FAR` (patient.js). Say where it comes from in `REVIEW`.
 - **Anatomy:** edit the script in `anatomy-build/`, then run `bash build.sh needle`, `heart`, `lung`, `fast` or `skin`. It overwrites the matching file in `app/`.
 
 ### Rebuilding the anatomy
@@ -63,7 +75,7 @@ Passes run in this order: `hit` (first bone or gas on each scan line), `shade` (
     pip install -r requirements.txt
     bash build.sh               # everything, about 3 minutes on 4 cores
 
-The first run downloads the source meshes from GitHub at a fixed commit. A rebuild on 2026-12-25 gave the same content as the files in `app/`. File bytes can differ because gzip stores a time. Main files: `mk.py`, `grow.py` and `pack.py` needle sites; `h1.py`, `h2.py` and `hb.py` heart; `lb.py` lung; `fb.py` and `fpack.py` FAST; `vox.py` shared code. `lb.py` and `fb.py` reuse a block of code from `hb.py` by reading its text, so keep `def want` and the `idx=json.load` line there.
+The first run downloads the source meshes from GitHub at a fixed commit. A rebuild on 2026-12-25 gave the same content as the files in `app/`. File bytes can differ because gzip stores a time. Main files: `mk.py`, `grow.py` and `pack.py` needle sites; `marks.py` landmarks; `h1.py`, `h2.py` and `hb.py` heart; `lb.py` lung; `fb.py` and `fpack.py` FAST; `vox.py` shared code. `lb.py` and `fb.py` reuse a block of code from `hb.py` by reading its text, so keep `def want` and the `idx=json.load` line there.
 
 ## Rules that are easy to break
 
@@ -112,6 +124,7 @@ Run a single check with `node serve.js` running in another terminal, from inside
 - `lesson.js`, `fast-lesson.js` and `new-lessons.js` complete whole lessons, start to finish.
 - `coach.js` needs no browser. It checks the needle messages, the lesson results and advice, the wording rules, and the style tokens.
 - `needle-safety.js`, `vitals.js` and `progress.js` check needle mistakes, heart rates that match the patient story, and what counts as finished.
+- `gown.js` checks that the gown and the whole-body view leave the exam alone, and that Test mode names no landmarks.
 - `frame.js` checks the image size and that it stays in view. `keyboard.js` checks focus, names and the phone tabs.
 - `probe-drag.js`, `needle-drag.js`, `probe-touch.js` and `needle-touch.js` use the mouse and touch handles.
 - `layout.js` and `animation.js` print measurements. Page width must equal the window width.
@@ -125,7 +138,7 @@ Run a single check with `node serve.js` running in another terminal, from inside
 
 - In the bladder lesson, `bladderShape(ml)` in `scenes.js` sets the size and place of the bladder from the volume in the patient's name, and `bladderView()` gives the matching probe pose. The 3D cutaway still shows the one mapped bladder.
 - Tested only in headless Chromium with software rendering, at desktop and 390 px. Never tried on a real phone or graphics card.
-- One adult male body. The uterus behind the Female pelvis button is modelled by hand. The armpit surface is made up.
+- One adult male body. The uterus behind the Female pelvis button is modelled by hand. In the axillary lesson the arm is swung out by code, so the shape of the armpit is a guess, and the probe is shown lower on the arm than the level the mapped tissue came from.
 - Hand-modelled or adjusted, not mapped: nerves, thyroid, lymph nodes, pleura, wrist flexor tendon, heart valves, inside of the kidneys, bladder shape.
 - Progress is stored in the browser only (`localStorage`, key `ust1`). There are no accounts and no server.
 

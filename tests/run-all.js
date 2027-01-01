@@ -18,6 +18,7 @@ const jobs=[
   ['probe-touch.js','',['hold menu open true']],['needle-touch.js','',['in vein Dark blood']],
   ['keyboard.js','',['keyboard ok']],
   ['frame.js','',['frame ok']],
+  ['gown.js','needle',['gown ok']],['gown.js','arm',['gown ok']],['gown.js','torso',['gown ok']],['gown.js','rules',['gown ok']],
   ['progress.js','',['progress ok']],
   ['vitals.js','',['vitals ok']],
   ['needle-safety.js','',['needle safety ok']],

@@ -415,8 +415,10 @@ input[type=range]::-moz-range-thumb{
 #map{width:100%;aspect-ratio:1/1;display:block;touch-action:none;cursor:grab}
 @media(min-width:1181px){
   #mapbox{position:sticky;top:-12px;z-index:2;margin:-12px -14px 0;border-radius:0;box-shadow:0 8px 20px rgba(0,0,0,.4)}
-  #mapbox .cam-row{position:absolute;right:8px;bottom:8px;width:auto;padding:0;background:none}
+  #mapbox .cam-row{position:absolute;right:8px;bottom:8px;left:8px;width:auto;padding:0;background:none;pointer-events:none}
+  #mapbox .cam-row>*{pointer-events:auto}
   #mapbox .cam-row button:not([aria-pressed=true]){background:rgba(7,19,27,.86)}
+  #mapbox .cam-row button{padding:0 7px}
   /* open image tuning beside the image, not on it. Its place is set in setTune() */
   .tune-pop[popover]{position:fixed;inset:auto;margin:0;color:inherit}
   .tune-pop[popover] .tune-cols{grid-template-columns:1fr}
@@ -431,6 +433,14 @@ input[type=range]::-moz-range-thumb{
   backdrop-filter:blur(6px);transition:opacity .2s;
 }
 #grip:empty{opacity:0}
+/* where the probe is on the patient */
+#loc{
+  position:absolute;top:8px;left:8px;z-index:2;pointer-events:none;
+  width:64px;height:104px;border-radius:6px;
+  background:rgba(6,16,23,.72);border:1px solid rgba(148,206,232,.26);box-sizing:content-box;
+}
+.whole #cutLeg{display:none}
+.has-loc #cutLeg{left:82px;right:44px}
 #cutLeg{
   position:absolute;top:8px;left:8px;z-index:2;pointer-events:none;
   display:flex;flex-wrap:wrap;gap:4px 8px;padding:4px 8px;border-radius:6px;
@@ -452,7 +462,10 @@ input[type=range]::-moz-range-thumb{
 
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-top:9px}
 .tools button{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;font-size:var(--t-sm);min-height:var(--h-md)}
-.cam-row{padding:6px 0 0;width:100%;background:var(--drape)}
+.cam-row{display:flex;justify-content:space-between;gap:6px;padding:6px 0 0;width:100%;background:var(--drape)}
+.cam-row .seg{flex:0 1 auto;min-width:0}
+.cam-row .seg button{flex:1 1 auto}
+.cam-row #gown{flex:none;min-width:48px;justify-content:center;font-size:var(--t-xs)}
 .cam-row button{flex:1;min-height:var(--h-sm);font-size:var(--t-sm);padding:0 6px}
 .pose-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .pose-bar button{min-height:var(--h-sm);padding:0 6px;font-size:var(--t-xs);white-space:nowrap}
