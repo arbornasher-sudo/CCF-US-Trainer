@@ -448,8 +448,9 @@ input[type=range]::-moz-range-thumb{
   font-size:var(--t-xs);font-weight:600;color:var(--on);
 }
 #cutLeg span{display:inline-flex;align-items:center;gap:4px}
+#cutLeg span[hidden]{display:none}
 #cutLeg i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.c-vein{background:#3b82f6}.c-art{background:#ef4444}.c-nerve{background:#facc15}.c-mk{background:var(--prep)}
+.c-vein{background:#3b82f6}.c-art{background:#ef4444}.c-nerve{background:#facc15}.c-mus{background:#b5695f}.c-mk{background:var(--prep)}
 .map-chip{
   position:absolute;top:8px;right:8px;z-index:2;
   min-width:28px;min-height:var(--h-sm);width:28px;height:28px;padding:0;

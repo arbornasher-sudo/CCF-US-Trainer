@@ -10,6 +10,8 @@ const NERVES={
  femoral:[tube1('Femoral nerve',[-1.55,0,2.2],[.05,1,0],[.42,.16])],
  piv:[tube1('Median nerve',[-.1,0,2.22],[-.05,1,.145],[.17,.11])]};
 /* the right thyroid lobe: its middle and half-sizes */
+/* muscles the Cutaway draws, deepest first: name for the learner, mapped parts, how solid (0 to 1; low where the muscle covers the vessels). Their shape comes from ANAT, the same as in the image */
+const MUSCLES={ij:[['Scalenes',/^Scalenus/,.7],['Sternocleidomastoid',/^Sternocleidomastoid/,.3]],subclav:[['Pectoralis minor',/^Pectoralis minor/,.4],['Pectoralis major',/pectoralis major/,.25]],femoral:[['Iliopsoas',/^(Iliacus|Psoas major)/,.8],['Adductor longus',/^Adductor longus/,.6],['Sartorius',/^Sartorius/,.5]]};
 const THYROID={c:[-1.75,-.6,1.95],r:[.72,2.5,.65]};
 /* from the hip point (ASIS) to the pubic tubercle, both read off the mapped bone */
 const LIGAMENT=tube1('Inguinal ligament',[0,.655,1.5],[1,-.885,.025],[.35,.09],{t:[-12.9,3.07]});

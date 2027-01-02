@@ -1,4 +1,4 @@
-// The neck, groin, collarbone, forearm, aorta and female pelvis: main structures in their mapped places, and the picture and the needle logic using the same shapes.
+// The neck, groin, collarbone, forearm, aorta and female pelvis: main structures in their mapped places, the same muscles in the Cutaway as in the image, and the picture and the needle logic using the same shapes.
 // The numbers come from docs/anatomy-audit.md.
 const BASE=process.env.BASE||'http://localhost:8123',assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -46,5 +46,11 @@ try{ const p=await b.newPage({viewport:{width:760,height:700}}); p.on('pageerror
   const jobs=[['ij',{x:.4,y:-1}],['ij',{x:.4,y:1,rot:-80}],['femoral',{x:-.3,y:-.6}],['femoral',{x:-.3,y:1.5}],['subclav',{x:.4,y:-.3,rot:-72}],['subclav',{x:-.6,y:-.6,rot:19}],['piv',{x:-3,y:.2}],['piv',{x:3,y:.2}],['aorta',{x:0,y:-2.5},'normal'],['aorta',{x:0,y:-2.5},'large'],['aorta',{x:.65,y:-.5,rot:-90},'aaa'],['aorta',{x:0,y:-5.5},'normal']];
   for(const [k,pose,pt] of jobs){ const r=await p.evaluate(async([k,pose,pt])=>{ await ready(k); Object.assign(sim.pose,{rot:0,tilt:0,rock:0},pose); sim.press=k==='aorta'?.65:0; if(pt) sim.aorta=AORTAS[pt]; sim.ph.c=sim.ph.r=0; for(let i=0;i<4;i++) sim.tick(.0001); const o=sim.eng.ids(),W=sim.eng.W,H=sim.eng.H,by={}; for(let y=2;y<H;y+=4)for(let x=2;x<W;x+=4){ const id=Math.round(o[(y*W+x)*4+1]),v=sim.vs[id-60]; if(!v) continue; const e=by[v.name]??={n:0,out:0}; e.n++; e.out=Math.max(e.out,vesselDist(v,sim.world((x+.5)/W,(y+.5)/H*sim.depth))); } return by; },[k,pose,pt]);
     const far=Object.entries(r).filter(([,e])=>e.out>.3); console.log(k,pt||'',Object.entries(r).map(([n,e])=>`${n} ${e.n} ${e.out.toFixed(2)}`).join(', ')); assert.ok(Object.keys(r).length,'no vessel in '+k); assert.deepEqual(far,[],'picture and needle logic differ in '+k); }
+  /* the Cutaway's muscles: each surface lies where the image has that muscle */
+  await p.goto(BASE); await p.waitForFunction(()=>window.__t&&__t.sim.frames>2,null,{timeout:60000});
+  for(const [id,names] of [['ij',['Scalenes','Sternocleidomastoid']],['subclavian',['Pectoralis minor','Pectoralis major']],['femoralv',['Iliopsoas','Adductor longus','Sartorius']],['radial',[]]]){
+    const r=await p.evaluate(async id=>{ const $=q=>document.getElementById(q); document.querySelectorAll('dialog[open]').forEach(d=>d.close()); __t.load(id); const on=()=>$('cutaway').getAttribute('aria-pressed')==='true',wait=async f=>{ for(let i=0;i<200&&!f();i++) await new Promise(r=>setTimeout(r,50)); }; await wait(()=>$('wait').hidden&&__t.sim.frames>2); if(!on()) $('cutaway').click(); for(let i=0;i<4;i++) await new Promise(r=>requestAnimationFrame(r)); const key=__t.sim.key;
+      return{names:P3.muscles.map(m=>m.name),legend:!$('cutMus').hidden,off:P3.muscles.map(m=>{ const re=MUSCLES[key].find(q=>q[0]===m.name)[1]; return m.pts.filter(q=>{ let a=0,b=0; for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++) re.test(structureAt(key,[q[0]+x*.18,q[1]+y*.18,q[2]+z*.18])?.[0]||'')?a++:b++; return !a||!b; }).length/m.pts.length; })}; },id);
+    console.log('cutaway',id,JSON.stringify(r)); assert.deepEqual(r.names,names,'muscles in the '+id+' Cutaway'); assert.equal(r.legend,names.length>0); assert.ok(r.off.every(f=>f<.15),'the Cutaway and the image put the muscle in the same place'); }
   console.log('anatomy ok');
 }finally{ await b.close(); } })().catch(e=>{ console.log('FAIL',e.message); process.exit(1); });
