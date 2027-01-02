@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "",
-  "outputDirectory": "app"
+  "buildCommand": "for d in app ../app .; do if [ -f $d/index.html ]; then mkdir -p public && cp $d/*.* public/ && exit 0; fi; done; echo 'app/index.html not found'; exit 1",
+  "outputDirectory": "public"
 }
