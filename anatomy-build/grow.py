@@ -1,31 +1,75 @@
 # model muscles are slimmer than in life: let each fill the gap to its neighbours, but keep the vessel sheath and the fat under the skin
-import numpy as np,json,re
+import numpy as np,json,re,sys
 from scipy import ndimage as nd
+only=sys.argv[1:]
 V={'ij':([((.42,0,1.7),(.02,1,.03),.76),((-.66,0,2.08),(-.03,-1,-.02),.34)],.85,1,.1),
 'subclav':([((0,-.4,2.1),(.93,.33,-.04),.5),((0,.55,2.5),(-.94,-.3,0),.33)],.5,0,.14),
 'femoral':([((-.45,0,2.2),(-.03,-1,-.03),.43),((.74,0,2.42),(0,1,.04),.6)],1.9,1,.2),
 'radial':([((0,0,.31),(-.02,-1,-.03),.125)],.3,1,.12),
+'piv':([((-3.14,0,.66),(.213,.977,.015),.18),((3.77,0,.3),(.119,.993,-.01),.16),((-.42,0,.58),(.381,.924,.021),.13),((-4.42,0,1.7),(-.276,-.961,.006),.15),((-3.01,0,2.27),(.35,.932,.089),.14),((1.31,-1,1.95),(.077,-.969,-.237),.15),((.9,0,1.72),(-.207,.975,.085),.15)],.5,1,.07),
 'axillary':([((0,0,1.6),(-.03,-1,0),.31),((.74,0,1.3),(-.03,1,.02),.46)],.35,1,.25)}
+BEND={'subclav':[(0,.04),(0,.015)],'piv':[(-.011,.003),(-.013,.006),(.059,-.013),(-.064,.021),(.021,-.018),(-.039,.026),(-.015,-.02)]} # the same bends as b in SCENES (app/scenes.js)
+def near(a,dr,b,X,Y,Z): # across and below a vessel's centre line, as vesselDist() in app/engine.js measures them
+    dr=np.array(dr)/np.linalg.norm(dr);S=np.cross(dr,[0,0,1]);S/=np.linalg.norm(S);q=[c-e for c,e in zip((X,Y,Z),a)];t=sum(p*e for p,e in zip(q,dr));r=[p-e*t for p,e in zip(q,dr)]
+    return t,sum(p*e for p,e in zip(r,S))-b[0]*t*t,r[2]-b[1]*t*t
+def groin(vol,J,xx,yy,zz):
+    N=[n[0] for n in J['names']];cl=np.array([n[1] for n in J['names']])
+    # iliopsoas comes up to the underside of the femoral nerve and passes behind the artery. Lower down it sinks toward the thigh bone.
+    u=xx-.05*yy;S=2.4+.1*(u+1.7)**2+np.where(u>-.95,1.1*(u+.95),0)+.8*np.maximum(-2.2-yy,0)
+    m=(zz>S)&(u>-4.2)&(u<-.05)&(zz<S+1.9+.35*np.maximum(-.95-u,0))&(np.isin(cl[vol],[0,1,10]));m&=vol!=N.index('Sartorius')
+    m|=(vol==N.index('Pectineus'))&(u<-.05)&(zz>S)&(yy>-3.2)
+    vol[m]=np.where(u[m]+.35*(zz[m]-2.4)<-1.9,N.index('Iliacus'),N.index('Psoas major'))
+    # bowel: behind the belly wall, and off the vessels
+    b=cl[vol]==10;s=int(round(1.4/J['g']));o=vol.copy();vol[b]=0;mv=np.zeros_like(b);mv[s:]=b[:-s];old=np.zeros_like(vol);old[s:]=o[:-s];mv&=(vol==0)&(xx>1.7)&(zz>3.3);vol[mv]=old[mv]
+def chest(vol,J,xx,yy,zz,ves):
+    N=[n[0] for n in J['names']];g=J['g'];X,Y=xx[0],yy[0]
+    big=[i for i,n in enumerate(N) if 'pectoralis major' in n.lower()];small=[i for i,n in enumerate(N) if n.lower()=='pectoralis minor'];print('pectoralis',[N[i] for i in big+small])
+    def front(r,rz,a,d,b,gap): # how deep a muscle in front of this vessel may reach in each column
+        z=np.zeros_like(X)+a[2]
+        for _ in range(3): t,s,e=near(a,d,b,X,Y,z);z=z-e
+        return np.where((t>b[2])&(t<b[3]),z-rz-gap+.75*np.maximum(abs(s)-r,0),99.)
+    deep=np.minimum(front(.5,.43,ves[0][0],ves[0][1],(0,.04,-9,9),.12),front(.33,.33,ves[1][0],ves[1][1],(0,.015,-9,9),.12))
+    ce=front(.2,.16,*CEPH,.08);moved=vol.copy();moved[np.isin(vol,big+small)]=0
+    def lay(ids,lim,thin,keep):
+        m=np.isin(vol,ids);hit=m.any(0);t=np.where(hit,m.argmax(0)*g,0.);b=np.where(hit,(m.shape[0]-m[::-1].argmax(0))*g,0.);w=np.maximum(nd.gaussian_filter(hit.astype(float),3),1e-3);t=np.where(hit,nd.gaussian_filter(t,3)/w,99.);b=np.where(hit,nd.gaussian_filter(b,3)/w,-1.)
+        nb=np.minimum(b,lim);nt=np.minimum(t,nb-np.minimum(b-t,thin));nt=np.maximum(nt,keep);on=hit[None]&(zz>nt[None])&(zz<nb[None]);ix=nd.distance_transform_edt(~m,return_distances=False,return_indices=True);moved[on]=vol[tuple(ix)][on];return np.where(hit,nt,99.)
+    top=lay(small,deep,.5,1.1);lay(big,np.minimum(np.minimum(deep,top-.04),ce),.5,.6)
+    vol[:]=moved;return deep
+CEPH=((-1.6,-2.4,1.52),(.85,.53,.065),(-.03,0,-3.2,3.75)) # cephalic vein: point, direction, bend to the side and down, start and end
+CORDS=[((0,1.07,2.3),(.94,.3,0)),((0,1.23,2.62),(.94,.3,0)),((0,1.05,2.88),(.94,.3,0))]
 for k,(ves,cap,ax,sh) in V.items():
+    if only and k not in only: continue
     vol=np.load(f'base_{k}.npz')['vol'].copy();J=json.load(open(f'vol_{k}.json'));o=J['o'];g=J['g'];nz,ny,nx=vol.shape
     cl=np.array([n[1] for n in J['names']])
     if k=='radial':
         for i,n in enumerate(J['names']):
             if n[0]=='Flexor carpi radialis': vol[vol==i]=0
+    zz,yy,xx=np.meshgrid((np.arange(nz)+.5)*g,o[1]+(np.arange(ny)+.5)*g,o[0]+(np.arange(nx)+.5)*g,indexing='ij')
+    if k=='femoral': groin(vol,J,xx,yy,zz)
+    if k=='subclav': front=chest(vol,J,xx,yy,zz,ves)
     K=cl[vol]
     thin=[i for i,n in enumerate(J['names']) if re.search('platysma|external oblique|linea|membrane|fascia',n[0],re.I)]
     M=(K==1)&~np.isin(vol,thin)
-    zz,yy,xx=np.meshgrid((np.arange(nz)+.5)*g,o[1]+(np.arange(ny)+.5)*g,o[0]+(np.arange(nx)+.5)*g,indexing='ij')
     d,ix=nd.distance_transform_edt(~M,return_indices=True);d*=g
     hit=M.any(0);top=np.where(hit,M.argmax(0)*g,0.);w=nd.gaussian_filter(hit.astype(float),6);T=nd.gaussian_filter(top,6)/np.maximum(w,1e-3);jx=nd.distance_transform_edt(w<.05,return_distances=False,return_indices=True);T=nd.gaussian_filter(T[tuple(jx)],3)
     if k=='femoral': T=np.minimum(T,np.maximum(2.72+.05*np.sin(xx[0]*1.3+yy[0]*.6),T-1.4))
     keep=np.zeros(vol.shape,bool)
-    for a,dr,r in ves:
-        dr=np.array(dr)/np.linalg.norm(dr);q=[c-b for c,b in zip((xx,yy,zz),a)];t=sum(p*e for p,e in zip(q,dr));keep|=sum((p-e*t)**2 for p,e in zip(q,dr))<(r+sh)**2
+    for i,(a,dr,r) in enumerate(ves):
+        t,s,e=near(a,dr,BEND.get(k,[(0,0)]*9)[i],xx,yy,zz)
+        keep|=s*s+e*e<(r+sh)**2
+        if k=='piv' and i<3: keep|=(e<0)&(abs(s)<r+sh-.6*e) # these three veins lie in the fat, so no muscle covers them
+    if k=='subclav':
+        t,s,e=near(*CEPH,xx,yy,zz);c=(s*s+e*e<.24**2)&(t>CEPH[2][2])&(t<CEPH[2][3])
+        for a,dr in CORDS: t,s,e=near(a,dr,(0,.015),xx,yy,zz);c|=s*s+e*e<.2**2
+        keep|=c;vol[c&(cl[vol]==1)]=0
     if k=='ij':
         for c in(-1.75,-3.9): keep|=((xx-c)/.72)**2+((yy+.6)*.42/1.2)**2+((zz-1.95)/.55)**2<1.1
     G=(vol==0)&(d<cap)&(zz>T[None]+.05)&~keep
-    lab=vol[tuple(ix)];vol[G]=lab[G]
+    lab=vol[tuple(ix)]
+    if k=='femoral': # psoas stays lateral to the vein: give that space to the next muscle, if one is close
+        N=[n[0] for n in J['names']];ps=[N.index('Psoas major'),N.index('Iliacus')];d2,i2=nd.distance_transform_edt(~(M&~np.isin(vol,ps)),return_indices=True);far=np.isin(lab,ps)&(xx-.05*yy>.45+.3*np.maximum(yy,0)-.18*(zz-3.9)**2);lab=np.where(far,np.where(d2*g<cap,vol[tuple(i2)],0),lab)
+    vol[G]=lab[G]
+    if k=='subclav': pec=[i for i,n in enumerate(J['names']) if 'pectoralis m' in n[0].lower()];vol[np.isin(vol,pec)&(zz>front[None])&(front[None]<20)]=0
     # smooth the new borders
     m0=(cl[vol]==1)|(vol==0);out=vol.copy();best=np.zeros(vol.shape,np.float32)
     for l in np.unique(vol[m0]):

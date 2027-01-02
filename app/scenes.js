@@ -2,6 +2,14 @@
 const N=a=>V3.norm(a);
 const ves=(name,art,a,d,r,o={})=>({name,art,a,d:N(d),r:Array.isArray(r)?r:[r,r],b:o.b||[0,0],t:o.t||[-30,30],comp:art?0:(o.comp??1),v:o.v??(art?55:14),clot:o.clot,target:o.target});
 const flat=()=>0;
+/* Nerves and the groin ligament are not in the mapped data. They are tubes like the vessels, defined once here: engine.js writes them into the image shader and patient.js draws them in the Cutaway. */
+const tube1=(name,a,d,r,o)=>({...ves(name,1,a,d,r,o),rx:r[0],rz:r[1]});
+const NERVES={
+ subclav:[['Lateral cord',1.07,2.3],['Posterior cord',1.23,2.62],['Medial cord',1.05,2.88]].map(([n,y,z])=>tube1(n,[0,y,z],[.94,.3,0],[.15,.13],{b:[0,.015]})),
+ femoral:[tube1('Femoral nerve',[-1.55,0,2.2],[.05,1,0],[.42,.16])],
+ piv:[tube1('Median nerve',[-.1,0,2.22],[-.05,1,.145],[.17,.11])]};
+/* from the hip point (ASIS) to the pubic tubercle, both read off the mapped bone */
+const LIGAMENT=tube1('Inguinal ligament',[0,.655,1.5],[1,-.885,.025],[.35,.09],{t:[-12.9,3.07]});
 /* Pressure moves tissue toward the probe by up to c cm, mostly in the first L cm. warp is the size of the natural unevenness of layers. */
 const TISSUE={phantom:{warp:0,wl:1,c:.25,L:1.5,thick:.6},ij:{warp:.045,wl:1.3,c:.5,L:1.1},subclav:{warp:.04,wl:1.4,c:.35,L:1.2},femoral:{warp:.055,wl:1.5,c:.6,L:1.3},radial:{warp:.011,wl:.5,c:.09,L:.25,thick:.35},axillary:{warp:.05,wl:1.4,c:.55,L:1.2},piv:{warp:.018,wl:.7,c:.18,L:.45,thick:.55},aorta:{warp:.035,wl:1.8,c:.45,L:2.2},lung:{warp:.03,wl:1.6,c:.2,L:1.5},ruq:{warp:.03,wl:1.7,c:.2,L:1.5},luq:{warp:.03,wl:1.7,c:.2,L:1.5},pelvis:{warp:.03,wl:1.7,c:.5,L:2.2},heart:{warp:.045,wl:1.7,c:.25,L:1.5}};
 /* body.fat adds that many cm of fat under the skin: a thin slice of the scene just below the skin is stretched to hold it. */
@@ -19,7 +27,7 @@ const SCENES={
   vessels:[ves('Internal jugular vein',0,[.42,0,1.7],[.02,1,.03],[.76,.48],{target:1,comp:1}),ves('Common carotid artery',1,[-.66,0,2.08],[-.03,-1,-.02],.34,{v:70}),ves('External jugular vein',0,[1.95,0,.33],[-.05,1,0],[.13,.07],{comp:1.1})],
   solid:p=>solidAt('ij',p)},
  subclav:{probe:'linear',half:1.9,depth:4.5,maxD:7,range:[-4,4,-3,2],pose:{x:-.6,y:-.8,rot:0,tilt:0,rock:0},skin:flat,edges:['Lateral','Medial'],ends:['Head','Feet'],
-  vessels:[ves('Axillary-subclavian vein',0,[0,-.4,2.1],[.93,.33,-.04],[.5,.43],{target:1,comp:.75}),ves('Axillary-subclavian artery',1,[0,.55,2.5],[-.94,-.3,.0],.33,{v:75}),ves('Thoracoacromial branch',1,[-1.4,0,1.52],[.3,-1,0],.07,{v:30,t:[-2,2]})],
+  vessels:[ves('Axillary-subclavian vein',0,[0,-.4,2.1],[.93,.33,-.04],[.5,.43],{b:[0,.04],target:1,comp:.75}),ves('Axillary-subclavian artery',1,[0,.55,2.5],[-.94,-.3,.0],.33,{b:[0,.015],v:75}),ves('Cephalic vein',0,[-1.6,-2.4,1.52],[.85,.53,.065],[.2,.16],{b:[-.03,0],t:[-3.2,3.75],comp:1}),ves('Thoracoacromial branch',1,[-1.4,0,1.52],[.3,-1,0],.07,{v:30,t:[-2,1.35]})],
   solid:p=>solidAt('subclav',p)},
  femoral:{probe:'linear',half:1.9,depth:5,maxD:9,range:[-4,3.5,-4.5,4.5],pose:{x:-.9,y:-.6,rot:-10,tilt:0,rock:0},skin:flat,edges:['Lateral','Medial'],
   vessels:[ves('Common femoral artery',1,[-.45,0,2.2],[-.03,-1,-.03],.43,{b:[0,.03],t:[-9,2.1],v:80}),ves('Common femoral vein',0,[.74,0,2.42],[.0,1,.04],[.6,.5],{b:[0,.03],t:[-2.3,9],comp:1}),
@@ -31,10 +39,14 @@ const SCENES={
  axillary:{probe:'linear',half:1.9,depth:4,maxD:7,range:[-3.2,3,-3,4],pose:{x:1.1,y:-.4,rot:-10,tilt:0,rock:0},skin:flat,edges:['Anterior','Posterior'],
   vessels:[ves('Axillary artery',1,[0,0,1.6],[-.03,-1,.0],.31,{v:70,target:1}),ves('Axillary vein',0,[.74,0,1.3],[-.03,1,.02],[.46,.36],{comp:1}),ves('Basilic vein',0,[1.55,0,.95],[-.1,1,.05],[.2,.15],{comp:1.05})],
   solid:p=>solidAt('axillary',p)},
- piv:{probe:'linear',half:1.6,depth:2.5,maxD:5,range:[-2.6,2.6,-3.5,4.5],pose:{x:.6,y:.2,rot:8,tilt:0,rock:0},skin:flat,edges:['Radial','Ulnar'],
-  vessels:[ves('Cephalic vein',0,[0,0,.58],[.02,1,.02],[.22,.17],{target:1,comp:1.1,v:8}),ves('Basilic vein',0,[1.05,0,.72],[-.03,1,.02],[.20,.15],{comp:1.1,v:9}),ves('Brachial artery',1,[-.58,0,1.34],[-.02,-1,0],.21,{v:52}),ves('Brachial vein',0,[-.95,0,1.38],[0,1,0],[.17,.12],{comp:1.05,v:10})],
-  solid:p=>p[2]>2.25?'bone':null},
- aorta:{probe:'curved',half:.56,rad:5,depth:16,maxD:22,range:[-6,6,-6,6],pose:{x:.2,y:1.0,rot:0,tilt:0,rock:0},skin:flat,edges:['Right','Left'],vessels:[]},
+ piv:{probe:'linear',half:1.6,depth:3,maxD:5,range:[-3.9,4.1,-3.5,4.5],pose:{x:-2.2,y:.2,rot:-6,tilt:0,rock:0},skin:flat,edges:['Radial','Ulnar'],
+  vessels:[ves('Cephalic vein',0,[-3.14,0,.66],[.213,.977,.015],[.18,.15],{b:[-.011,.003],target:1,comp:1.1,v:8}),ves('Basilic vein',0,[3.77,0,.3],[.119,.993,-.01],[.11,.11],{b:[-.013,.006],comp:1.1,v:9}),ves('Median antebrachial vein',0,[-.42,0,.58],[.381,.924,.021],[.12,.1],{b:[.059,-.013],t:[-5.2,5.6],comp:1.1,v:6}),
+   ves('Radial artery',1,[-4.42,0,1.7],[-.276,-.961,.006],.15,{b:[-.064,.021],t:[-5.6,5.4],v:45}),ves('Radial vein',0,[-3.01,0,2.27],[.35,.932,.089],[.14,.11],{b:[.021,-.018],comp:1.05,v:7}),ves('Ulnar artery',1,[1.31,-1,1.95],[.077,-.969,-.237],.15,{b:[-.039,.026],t:[-6,5.2],v:45}),ves('Ulnar vein',0,[.9,0,1.72],[-.207,.975,.085],[.15,.12],{b:[-.015,-.02],comp:1.05,v:7})],
+  solid:p=>solidAt('piv',p)},
+ /* outer radius of the normal aorta is 1.0 cm: lumen .91 and a wall of .09 */
+ aorta:{probe:'curved',half:.56,rad:5,depth:13,maxD:22,range:[-6,6,-6,6],pose:{x:.2,y:-2,rot:0,tilt:0,rock:0},skin:(x,y)=>skinAt(ANAT.aorta.skin,x,y),edges:['Right','Left'],
+  vessels:[ves('Abdominal aorta',1,[.66,0,8.13],[-.035,-.996,-.077],.91,{b:[-.001,.019],t:[-9.5,4.3],v:70}),ves('Inferior vena cava',0,[-1.07,0,8.92],[-.032,.999,.009],[.85,.75],{b:[-.001,.007],t:[-4.7,9.5],comp:.35,v:18}),ves('Superior mesenteric artery',1,[-.65,1,6.27],[-.131,-.965,-.226],.26,{b:[-.037,.07],t:[-4.1,3.3],v:50}),
+   ves('Left common iliac artery',1,[1.35,-6,9.27],[.375,-.828,.417],.5,{b:[-.014,.013],t:[-2.5,4.6],v:60}),ves('Right common iliac artery',1,[-.7,-6,8.63],[-.569,-.801,.186],.5,{b:[.017,.027],t:[-2.5,4.6],v:60}),ves('Left common iliac vein',0,[.24,-7,10.59],[-.43,.774,-.464],[.64,.6],{b:[.008,.014],t:[-4.5,3.3],comp:.3}),ves('Right common iliac vein',0,[-1.9,-7,10.01],[.292,.895,-.339],[.62,.58],{b:[-.02,.015],t:[-4.5,3],comp:.3})]},
  lung:{probe:'curved',half:.52,rad:5,depth:10,maxD:20,range:[-7,7,-7,11],pose:{x:2.4,y:8.6,rot:-90,tilt:0,rock:0},skin:(x,y)=>skinAt(ANAT.lung.skin,x,y),edges:['Head','Feet'],vessels:[]},
  ruq:{probe:'curved',half:.56,rad:5,depth:15,maxD:22,range:[-7,7,-10,9],pose:{x:-1.2,y:-1.2,rot:-90,tilt:0,rock:0},skin:(x,y)=>skinAt(ANAT.ruq.skin,x,y),edges:['Head','Feet'],vessels:[]},
  luq:{probe:'curved',half:.56,rad:5,depth:14,maxD:22,range:[-7,7,-10,9],pose:{x:.4,y:-1,rot:-90,tilt:0,rock:0},skin:(x,y)=>skinAt(ANAT.luq.skin,x,y),edges:['Head','Feet'],vessels:[]},
@@ -92,8 +104,10 @@ const AORTAS={
  aaa:{name:'Abdominal aortic aneurysm (4.6 cm)',r:2.3,clot:.38,gas:.72,vignette:'76-year-old with aching back pain and a pulsatile midline mass. BP 112/68, HR 92.'},
  large:{name:'Large AAA with thrombus (6.2 cm)',r:3.1,clot:.52,gas:.65,vignette:'79-year-old with sudden severe flank pain and light-headedness. BP 86/54, HR 114.'}};
 const AVIEWS={
- trans:{short:'Aorta, transverse (across)',pose:{x:0,y:0,rot:0,tilt:0,rock:0},depth:16},
- long:{short:'Aorta, long axis (lengthwise)',pose:{x:.7,y:0,rot:-90,tilt:0,rock:0},depth:16}};
+ trans:{short:'Aorta, transverse (across)',pose:{x:0,y:-2.5,rot:0,tilt:0,rock:0},depth:13},
+ long:{short:'Aorta, long axis (lengthwise)',pose:{x:.65,y:-.5,rot:-90,tilt:0,rock:0},depth:13}};
+/* The great vessels of one patient. An aneurysm is a bulge in the mapped aorta between the renal arteries and the split: g is [its middle along y, half-length, share of the radius filled by clot], h is how much it adds to the vessel's half-width and half-depth, and how far it moves the centre to the side and down. The back wall stays on the spine, so the bulge grows forward. It lifts the mesenteric artery and pushes the vena cava to the right and flattens it. */
+const aortaTubes=a=>SCENES.aorta.vessels.map((v,i)=>{ const e=a.r-1; return e<.01||i>2?v:{...v,g:[-1,2.2,i?0:a.clot],...[{h:[e,e,0,-e]},{h:[0,0,-.64*e,0],r:[v.r[0],v.r[1]*(1-.18*e)]},{h:[0,0,0,-1.72*e]}][i]}; });
 /* Bladder volume patients. */
 /* The drawn bladder is an ellipsoid that holds ml. It keeps its base behind the pubic bone and its front against the abdominal wall, so it rises out of the pelvis as it fills. c is the centre, r the half-axes, in cm; k scales the shape in shaders.js */
 function bladderShape(ml){ const k=Math.cbrt(ml/(4/3*Math.PI*3.4*3.1*2.5)); return {k,c:[0,-3.9+3.1*k,3.6+2.5*k],r:[3.4*k,3.1*k,2.5*k]}; }
@@ -150,13 +164,13 @@ class Phys{ constructor(){this.c=0;this.r=0;this.sn=0;this.val=0;this.flush=0;th
   this.now={ivcMax:ivcMax*2,vti:h.vti*lift,epss:1}; return P; }
  lung(l){ const b=this.breath(),P=new Float32Array(32); P.set([l.slide*(b-.5)*1.5+(l.pulse?.06*this.pulse():0),l.b,l.ptx<-90?-99:l.ptx+(b-.5)*1.4,l.eff,l.con,b*(l.slide?1:0),0,l.subq||0,l.plank||0]); return P; }
  fast(t,key,opts={}){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0,opts.bladder?.k||0,opts.female?1:0,opts.bladder?.c[1]||0,opts.bladder?.c[2]||0]); return P; }
- aorta(a){ const P=new Float32Array(32); P.set([a.r,a.clot||0,this.pulse(),this.breath(),a.gas??.75]); return P; }
+ aorta(a){ const P=new Float32Array(32); P.set([0,0,0,this.breath(),a.gas??.75]); return P; }
  vessels(sc,press,big,key,opts={}){ const pu=this.pulse(),ap=this.artPulse(key!=='ij'&&key!=='phantom'),b=this.breath(),val=this.val>0?(.45+.55*sm(0,.12,1-this.val))*sm(0,.32,this.val):0;
   return sc.vessels.map((v,i)=>{ let[rx,rz]=v.r,vel=v.v,ax=v.a[0],ay=v.a[1],az=v.a[2];
    if(!v.art&&opts.headTurn&&key==='ij'&&v.name==='Internal jugular vein'){ ax-=.58; az-=.14; }
-   if(v.art){const k=1+(v.weak?.025:.07)*pu;rx*=k;rz*=k*(1-.12*press);vel*=ap}
+   if(v.art){const k=1+(v.weak?.025:key==='aorta'?.045:.07)*pu;rx*=k;rz*=k*(1-(key==='aorta'?0:.12)*press);vel*=ap}
    else { const f=(big?1.22:1)*(1+.22*val)*(1-(v.resp||.12)*b),k=clamp(1-v.comp*sm(.12,.72,press),.04,1); rx*=f*(1+.22*(1-k)); rz*=f*k; vel*=(.75+.5*b)*(1-.45*val)*k; }
    return{...v,a:[ax,ay,unsquash(key,press,az)],i,rx,rz,v:vel,id:60+i}; }); }
 }
 const nameOf=(id,sm=window.__sim)=>id>=100?ANAT[sm.key]?.names[id-100]?.[0]||'':id>=60?sm.vs[id-60]?.name||'':NAMES[id]||'';
-const NAMES={1:'Skin',2:'Fat',3:'Muscle',4:'Fascia',5:'Bone surface',6:'Subcutaneous air',7:'Superior mesenteric artery',8:'Nerve',9:'Tendon',10:'Pleura and lung',11:'Thyroid',12:'Trachea',13:'Liver',14:'LV wall',15:'Left ventricle',16:'Right ventricle',17:'RV wall',18:'Left atrium',19:'Right atrium',20:'Aortic root',21:'Mitral valve',22:'Tricuspid valve',23:'Aortic valve',24:'Pericardial effusion',25:'Inferior vena cava',26:'Pleural effusion',27:'Consolidated or collapsed lung',28:'Diaphragm',29:'Kidney',30:'Fluid-filled cyst',31:'Stone',32:'Phantom gel',33:'Hepatic vessel',34:'Needle or wire',35:'Lymph node',36:'Papillary muscle',37:'Interventricular septum',38:'Descending aorta',39:'Thrombus',40:'Connective tissue',41:'Spine',42:'Bowel or stomach gas',43:'Uterus',44:'Solid mass',45:'Wire target',46:'Clavicle',47:'Inguinal ligament',48:'Femoral head',49:'Radius',50:'Humerus',51:'Rib',52:'Sternum',53:'Costal cartilage',54:'Pericardium',55:'Flexor carpi radialis tendon',56:'Pulmonary artery',57:'Pulmonary valve',58:'Free fluid',59:'Abdominal aorta'};
+const NAMES={1:'Skin',2:'Fat',3:'Muscle',4:'Fascia',5:'Bone surface',6:'Subcutaneous air',8:'Nerve',9:'Tendon',10:'Pleura and lung',11:'Thyroid',12:'Trachea',13:'Liver',14:'LV wall',15:'Left ventricle',16:'Right ventricle',17:'RV wall',18:'Left atrium',19:'Right atrium',20:'Aortic root',21:'Mitral valve',22:'Tricuspid valve',23:'Aortic valve',24:'Pericardial effusion',25:'Inferior vena cava',26:'Pleural effusion',27:'Consolidated or collapsed lung',28:'Diaphragm',29:'Kidney',30:'Fluid-filled cyst',31:'Stone',32:'Phantom gel',33:'Hepatic vessel',34:'Needle or wire',35:'Lymph node',36:'Papillary muscle',37:'Interventricular septum',38:'Descending aorta',39:'Thrombus',40:'Connective tissue',42:'Bowel or stomach gas',43:'Uterus',44:'Solid mass',45:'Wire target',46:'Clavicle',47:'Inguinal ligament',48:'Femoral head',49:'Fascia iliaca',50:'Humerus',51:'Rib',52:'Sternum',53:'Costal cartilage',54:'Pericardium',55:'Flexor carpi radialis tendon',56:'Pulmonary artery',57:'Pulmonary valve',58:'Free fluid'};

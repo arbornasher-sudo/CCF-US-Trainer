@@ -41,7 +41,7 @@ try{
       const r=await p.evaluate(()=>{ const S=__t.sim,A=ANAT.pelvis,[nx,ny,nz]=A.n,g=A.g,q=bladderShape(S.bladder.ml); let n=0,bad=0; for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){ const t=[i,j,k].map((v,a)=>A.o[a]+(v+.5)*g); if(Math.hypot(...t.map((v,a)=>(v-q.c[a])/q.r[a]))>1) continue; n++; if([1,2,4,11].includes(A.names[A.L[(k*ny+j)*nx+i]][1])) bad++; } return {ml:S.bladder.ml,name:S.bladder.name,uterus:S.sees(/^Uterus$/,60),bad:bad/n}; }), v=.52*w*d*l;
       console.log(which,r.name,'measures',Math.round(v),'mL'); assert.ok(r.name.includes(`~${r.ml} mL`),r.name); assert.ok(Math.abs(v/r.ml-1)<.1,`${r.name} measures ${Math.round(v)} mL`); assert.ok(r.uterus,r.name+': uterus in view'); assert.ok(r.bad<.03,`${r.name}: ${Math.round(r.bad*100)}% lies in bone or muscle`); }
   } else if(which==='aorta'){
-    const view=k=>p.evaluate(k=>{const v=AVIEWS[k];Object.assign(__t.sim.pose,v.pose);__t.sim.depth=v.depth;__t.sim.eng.fresh=true},k),wall='^Abdominal aorta|thrombus|^Aort';
+    const view=k=>p.evaluate(k=>{const v=AVIEWS[k];Object.assign(__t.sim.pose,v.pose);__t.sim.depth=v.depth;__t.sim.eng.fresh=true},k),wall='^Abdominal aorta|^Thrombus|^Aort';
     await view('trans'); await p.waitForTimeout(500); assert.equal(await step(),0,'bowel gas hides the aorta until the probe is pressed');
     await does(0,'gas pressed away',()=>press(.7));
     await does(1,'normal aorta measured',async()=>{ await p.click('#freeze'); await measure(wall,'w'); });

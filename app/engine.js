@@ -3,6 +3,8 @@ const V3={add:(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub:(a,b)=>[a[0]-
  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],len:a=>Math.hypot(...a),norm:a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]}};
 const RAD=Math.PI/180, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
+/* The nerves and ligament of scenes.js as shader code, so that the image and the Cutaway cannot drift apart. */
+const tubesGLSL=k=>{ const f=x=>Number(x).toFixed(4),at=v=>`tube(p,vec3(${v.a.map(f)}),vec3(${v.d.map(f)}),vec2(${v.b.map(f)}))`; return (NERVES[k]?'#define NERVES '+NERVES[k].map(v=>`{ vec3 q=${at(v)}; nerve(q.xy,vec2(${f(v.rx)},${f(v.rz)}),p,q.z); }`).join(' ')+'\n':'')+(k==='femoral'?`#define LIG ${at(LIGAMENT)}\n#define LIGR vec3(${f(LIGAMENT.rx)},${f(LIGAMENT.rz)},${f(LIGAMENT.t[1])})\n`:''); };
 class Engine{
   constructor(canvas){
     this.cv=canvas; const gl=this.gl=canvas.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});
@@ -18,7 +20,7 @@ class Engine{
   ready(o){ const gl=this.gl; if(o.u) return true; if(this.par&&!gl.getProgramParameter(o.p,this.par.COMPLETION_STATUS_KHR)) return false;
     if(!gl.getProgramParameter(o.p,gl.LINK_STATUS)) throw Error('Shader: '+(gl.getShaderInfoLog(o.f)||gl.getProgramInfoLog(o.p)));
     o.u={}; const n=gl.getProgramParameter(o.p,gl.ACTIVE_UNIFORMS); for(let i=0;i<n;i++){const a=gl.getActiveUniform(o.p,i),k=a.name.replace('[0]','');o.u[k]=[gl.getUniformLocation(o.p,a.name),a.type,a.size]} return true; }
-  prepare(k){ if(typeof ANAT!=='undefined'&&ANAT[k]&&!this.anatomy(k)) return false; if(!this.scenes[k]){ const d=k==='lung'?'\n#define LUNG\n#define ANATOMY\n':ANAT[k]?.free?'\n#define LUNG\n#define ANATOMY\n'+(k==='pelvis'?'':'#define MIRROR\n'):k in ANAT?'\n#define ANATOMY\n':'\n',T=TISSUE[k],fl=x=>Number(x).toFixed(4),c=GLSL.common.replace('es\n','es'+d+`#define WARP ${fl(T.warp)}\n#define WLEN ${fl(T.wl)}\n#define SQC ${fl(T.c)}\n#define SQL ${fl(T.L)}\n#define THICK ${fl(T.thick??1)}\n`); this.scenes[k]={hit:this.start(c+GLSL.scene[k]+GLSL.warp+GLSL.hit),shade:this.start(c+GLSL.scene[k]+GLSL.warp+GLSL.shade)}; }
+  prepare(k){ if(typeof ANAT!=='undefined'&&ANAT[k]&&!this.anatomy(k)) return false; if(!this.scenes[k]){ const d=k==='lung'?'\n#define LUNG\n#define ANATOMY\n':ANAT[k]?.free?'\n#define LUNG\n#define ANATOMY\n'+(k==='pelvis'?'':'#define MIRROR\n'):k in ANAT?'\n#define ANATOMY\n':'\n',T=TISSUE[k],fl=x=>Number(x).toFixed(4),c=GLSL.common.replace('es\n','es'+d+`#define WARP ${fl(T.warp)}\n#define WLEN ${fl(T.wl)}\n#define SQC ${fl(T.c)}\n#define SQL ${fl(T.L)}\n#define THICK ${fl(T.thick??1)}\n`+tubesGLSL(k)); this.scenes[k]={hit:this.start(c+GLSL.scene[k]+GLSL.warp+GLSL.hit),shade:this.start(c+GLSL.scene[k]+GLSL.warp+GLSL.shade)}; }
     const s=this.scenes[k]; return this.ready(s.hit)&&this.ready(s.shade)&&['atten','axial','lateral','mcol','show'].every(n=>this.ready(this.progs[n])); }
   /* Labelled anatomy for a needle site: unpack, measure the distance to the nearest edge, upload. Returns true once it is on the graphics card. */
   anatomy(k){ const A=ANAT[k]; if(A.err) throw A.err; if(!A.busy){ A.busy=true; this.unpack(k).catch(e=>A.err=e); } return !!A.u; }
@@ -38,7 +40,7 @@ class Engine{
       const up=d=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D,t); gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,a,b,c,0,gl.RGBA,gl.UNSIGNED_BYTE,d); for(const w of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D,w,gl.LINEAR); for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D,w,gl.CLAMP_TO_EDGE); return t; }; A.hA=up(pack(0)); A.hB=up(pack(4)); F={hO:f.o,hS:[a*f.g,b*f.g,c*f.g]}; }
     if(A.wall){ const w=A.wall,W=w.nx,R=Math.max(w.ny,w.nz),t=gl.createTexture(),big=256,d=new Float32Array(big*big*4); // surfaces for the lung lesson, resampled on a finer grid
       const gr=(a,rows,u,v)=>{ u=clamp(u*W-.25,0,W-1.001); v=clamp(v*rows-.25,0,rows-1.001); const i=u|0,j=v|0,f=u-i,h=v-j,q=j*W+i; return ((a[q]*(1-f)+a[q+1]*f)*(1-h)+(a[q+W]*(1-f)+a[q+W+1]*f)*h)/200; };
-      for(let j=0,o=0;j<big;j++) for(let i=0;i<big;i++,o+=4){ const u=(i+.5)/big,v=(j+.5)/big; d[o]=skinAt(A.skin,A.o[0]+u*nx*g,A.o[1]+v*ny*g); d[o+1]=gr(w.pl,w.ny,u,v); d[o+2]=gr(w.dome,w.nz,u,v); }
+      for(let j=0,o=0;j<big;j++) for(let i=0;i<big;i++,o+=4){ const u=(i+.5)/big,v=(j+.5)/big; d[o]=skinAt(A.skin,A.o[0]+u*nx*g,A.o[1]+v*ny*g); if(w.pl){ d[o+1]=gr(w.pl,w.ny,u,v); d[o+2]=gr(w.dome,w.nz,u,v); } }
       gl.bindTexture(gl.TEXTURE_2D,t); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,big,big,0,gl.RGBA,gl.FLOAT,d); for(const w of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,w,gl.LINEAR); for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE); A.aP=t; }
     if(A.free){ const f=A.free,raw=new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(f.b),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),t=gl.createTexture(); f.b=null; f.v=raw; gl.bindTexture(gl.TEXTURE_3D,t); gl.pixelStorei(gl.UNPACK_ALIGNMENT,1); gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,...f.n,0,gl.RED,gl.UNSIGNED_BYTE,raw); for(const w of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D,w,gl.LINEAR); for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D,w,gl.CLAMP_TO_EDGE); A.aF=t; }
     A.names.forEach((n,i)=>K.set([...n[2],n[1]],i*4)); A.u={aO:A.o,aS:[nx*g,ny*g,nz*g],aK:K,tendY:k==='radial'?3.2:-99,...F}; }
@@ -57,7 +59,7 @@ class Engine{
   frame(S){ const gl=this.gl,T=this.T,F=this.F,P=this.progs,{W,H}=this,sc=this.scenes[S.scene],b=S.basis,vs=S.vessels; gl.disable(gl.BLEND);
     if(!S.frozen){ this.f++;
       const flat=(fn)=>{const a=new Float32Array(36);vs.forEach((v,i)=>a.set(fn(v),i*4));return a};
-      const U={pPos:b.o,pLat:b.l,pAx:b.a,pEl:b.e,pGeo:S.geo,depth:S.depth,time:S.time,press:S.press,freq:S.freq,res:[W,H],P:S.P,nV:vs.length,vA:flat(v=>[...v.a,v.t[0]]),vD:flat(v=>[...v.d,v.t[1]]),vB:flat(v=>[...v.b,v.rx,v.rz]),vK:flat(v=>[v.art?1:0,v.clot?1:0,v.v,v.id]),
+      const U={pPos:b.o,pLat:b.l,pAx:b.a,pEl:b.e,pGeo:S.geo,depth:S.depth,time:S.time,press:S.press,freq:S.freq,res:[W,H],P:S.P,nV:vs.length,vA:flat(v=>[...v.a,v.t[0]]),vD:flat(v=>[...v.d,v.t[1]]),vB:flat(v=>[...v.b,v.rx,v.rz]),vK:flat(v=>[v.art?1:0,v.clot?1:0,v.v,v.id]),vG:flat(v=>v.g?[...v.g,1]:[0,1,0,0]),vH:flat(v=>v.h||[0,0,0,0]),
         tent:S.tent||[0,0,0,0],tentDir:S.tentDir||[0,0,1],nA:S.needle?S.needle.a:[0,0,-50],nB:S.needle?S.needle.b:[0,0,-50],nOn:S.needle?1:0,jA:S.needle?S.needle.a:[0,0,-50],jB:S.needle?S.needle.b:[0,0,-50],jD:S.tug||[0,0,0],puls:S.puls||0,fatL:S.fatL||[0,0,1],wP:S.wire||new Float32Array(18),nW:S.wire?6:0,slice:S.slice,
         focus:S.focus,gain:S.gain,seed:this.f%100000,lat:S.lat,pers:this.fresh?0:S.pers,dr:S.dr,tgc:S.tgc,sig:S.ax,contact:S.contact||[0,0]};
       const A=ANAT[S.scene],vol=A?{aL:A.tL,aD:A.tD,...(A.hA?{hA:A.hA,hB:A.hB}:{}),...(A.aF?{aF:A.aF}:{})}:{}; if(A) Object.assign(U,A.u); const flatT=A?.aP?{aP:A.aP}:{}; this.run(sc.hit,F.hit,[0,0,W,1],U,flatT,vol); this.run(sc.shade,F.ab,[0,0,W,H],U,{tHit:T.hit,...flatT},vol);
@@ -89,15 +91,17 @@ function poseOf(x,y,target,right,skin){ // aim at target with image right as clo
 function skinAt(s,x,y){ const u=(x-s.x0)/s.h,v=(y-s.y0)/s.h,i=clamp(Math.round(u),1,s.nx-2),j=clamp(Math.round(v),1,s.ny-2),w=t=>[.5*(.5-t)**2,.75-t*t,.5*(.5+t)**2],a=w(clamp(u-i,-.5,.5)),b=w(clamp(v-j,-.5,.5)); let r=0; for(let q=0;q<3;q++) for(let p=0;p<3;p++) r+=a[p]*b[q]*s.z[i+p-1+s.nx*(j+q-1)]; return r/100; }
 /* The mapped structure at a scene point: [name, kind], or null outside the mapped block. */
 function structureAt(key,p){ const A=typeof ANAT!=='undefined'&&ANAT[key]; if(!A||!A.L) return null; const c=[0,1,2].map(i=>Math.floor((p[i]-A.o[i])/A.g)); if(c.some((q,i)=>q<0||q>=A.n[i])) return null; return A.names[A.L[c[0]+A.n[0]*(c[1]+A.n[1]*c[2])]]; }
+/* A local bulge: what it adds at t to the half-width, half-depth, side and depth of a vessel. See aortaTubes in scenes.js. */
+const swell=(v,t)=>{ if(!v.g) return [0,0,0,0]; const e=Math.exp(-((Math.abs(v.a[1]+v.d[1]*t-v.g[0])/v.g[1])**3)); return v.h.map(q=>q*e); };
 /* Same ellipse test as vessels() in GLSL. Returns signed distance to the lumen edge. */
-function vesselDist(v,p){ let q=V3.sub(p,v.a); const t=V3.dot(q,v.d),S=V3.norm(V3.cross(v.d,[0,0,1])); q=V3.add(q,v.d,-t); const s=V3.dot(q,S)-v.b[0]*t*t,z=q[2]-v.b[1]*t*t+(v.art?0:.15*v.rx*(Math.min(s*s/(v.rx*v.rx),2)-.35)),a=Math.hypot(s/v.rx,z/v.rz),b=Math.hypot(s/v.rx**2,z/v.rz**2);
-  return Math.max(a<1e-4?-Math.min(v.rx,v.rz):a*(a-1)/b,v.t[0]-t,t-v.t[1]); }
-function vesselPoint(v,t){ const S=V3.norm(V3.cross(v.d,[0,0,1])); let p=V3.add(v.a,v.d,t); p=V3.add(p,S,v.b[0]*t*t); p[2]+=v.b[1]*t*t; return p; }
+function vesselDist(v,p){ let q=V3.sub(p,v.a); const t=V3.dot(q,v.d),S=V3.norm(V3.cross(v.d,[0,0,1])),h=swell(v,t),rx=v.rx+h[0],rz=v.rz+h[1]; q=V3.add(q,v.d,-t); const s=V3.dot(q,S)-v.b[0]*t*t-h[2],z=q[2]-v.b[1]*t*t-h[3]+(v.art?0:.15*rx*(Math.min(s*s/(rx*rx),2)-.35)),a=Math.hypot(s/rx,z/rz),b=Math.hypot(s/rx**2,z/rz**2);
+  return Math.max(a<1e-4?-Math.min(rx,rz):a*(a-1)/b,v.t[0]-t,t-v.t[1]); }
+function vesselPoint(v,t){ const S=V3.norm(V3.cross(v.d,[0,0,1])),h=swell(v,t); let p=V3.add(v.a,v.d,t); p=V3.add(p,S,v.b[0]*t*t+h[2]); p[2]+=v.b[1]*t*t+h[3]; return p; }
 
 // Invert the cross-section in vesselDist, keeping each ring perpendicular to the vessel axis.
 function vesselSurface(v,t,angle){
-  const side=V3.norm(V3.cross(v.d,[0,0,1])),down=V3.cross(side,v.d),x=Math.cos(angle);
-  const z=v.b[1]*t*t+v.rz*Math.sin(angle)-(v.art?0:.15*v.rx*(x*x-.35));
+  const side=V3.norm(V3.cross(v.d,[0,0,1])),down=V3.cross(side,v.d),x=Math.cos(angle),h=swell(v,t),rx=v.rx+h[0];
+  const z=v.b[1]*t*t+h[3]+(v.rz+h[1])*Math.sin(angle)-(v.art?0:.15*rx*(x*x-.35));
   const p=V3.add(v.a,v.d,t);
-  return V3.add(V3.add(p,side,v.b[0]*t*t+v.rx*x),down,z/down[2]);
+  return V3.add(V3.add(p,side,v.b[0]*t*t+h[2]+rx*x),down,z/down[2]);
 }

@@ -1,6 +1,6 @@
 # Anatomy audit: Bedside ultrasound trainer
 
-**Status:** findings only. No anatomy has been changed. The next step is to choose fixes from the list below.
+**Status:** fixes 1 to 4 are done. Fixes 5 to 10 are open. The tables below describe the app as it was before any fix.
 **Not clinically reviewed.** No clinician has checked this audit or the anatomy. It compares the app with one mapped body and with published measurements. It does not validate either.
 
 ## What to fix, in suggested order
@@ -9,10 +9,10 @@ Ranked by how much each fault could mislead a learner, then by effort. Sizes: S 
 
 | # | Fix | Why it matters | Size |
 |---|---|---|---|
-| **1** | **Groin.** Move the inguinal ligament down to its mapped line. Remove three stray vessels. Put iliopsoas under the nerve. Rename the "Groin crease" dot | The ligament is drawn about 2 cm too high, so the image shows 2 cm of artery as below the ligament when it is above it. That is the puncture the lesson warns about | M |
-| **2** | **Forearm IV.** Build the site from the mapped body | The two veins are 1 cm apart and should be about 6. The artery has the wrong name for this level, and the cephalic vein is on the wrong side of it | L |
-| **3** | **Abdominal aorta.** Build the site from the mapped body, then add the aneurysm to it | The aorta never divides, although the lesson says to scan to the bifurcation. The superior mesenteric artery (SMA) never joins the aorta. The Cutaway vessels are kinked and ignore the aneurysm | L |
-| **4** | **Below the clavicle.** Put the vein behind pectoralis major | The vein is drawn inside the muscle, so the layers the needle crosses are wrong | M |
+| **1** ✓ | **Groin.** Move the inguinal ligament down to its mapped line. Remove three stray vessels. Put iliopsoas under the nerve. Rename the "Groin crease" dot | The ligament is drawn about 2 cm too high, so the image shows 2 cm of artery as below the ligament when it is above it. That is the puncture the lesson warns about | M |
+| **2** ✓ | **Forearm IV.** Build the site from the mapped body | The two veins are 1 cm apart and should be about 6. The artery has the wrong name for this level, and the cephalic vein is on the wrong side of it | L |
+| **3** ✓ | **Abdominal aorta.** Build the site from the mapped body, then add the aneurysm to it | The aorta never divides, although the lesson says to scan to the bifurcation. The superior mesenteric artery (SMA) never joins the aorta. The Cutaway vessels are kinked and ignore the aneurysm | L |
+| **4** ✓ | **Below the clavicle.** Put the vein behind pectoralis major | The vein is drawn inside the muscle, so the layers the needle crosses are wrong | M |
 | **5** | **Pelvis.** Draw the Cutaway bladder at the chosen volume. Show the uterus in the Cutaway. Remove the prostate from the female pelvis. Correct one in-app note | The Cutaway and the image disagree, and the female pelvis contains a prostate | M |
 | **6** | **Neck.** Bring the vein out of sternocleidomastoid, and put the nerve roots between the scalene muscles | The relations used to find the vein and avoid the plexus are wrong | M |
 | **7** | **Muscles in the Cutaway.** Sternocleidomastoid, scalenes, pectoralis major and minor, sartorius, adductor longus, iliopsoas | The Cutaway shows bones and vessels with no muscle between them. Do this after 1, 4 and 6, or it will show their faults | M |
@@ -20,7 +20,20 @@ Ranked by how much each fault could mislead a learner, then by effort. Sizes: S 
 | **9** | **Arm and wrist.** Move one nerve out of biceps, and move the wrist cephalic vein toward the thumb side | Small position faults away from the target vessel | S |
 | **10** | **Surface and finish.** Muscle relief on the skin, lungs in the Cutaway, ragged jaw edge | Helps orientation. Nothing here is wrong in the ultrasound image | M |
 
-**Suggested first batch: 1, 2, 3 and 4.** They cover the needle sites and the scene with the most errors.
+**Suggested next batch: 5 and 6.**
+
+## Fixes 1 to 4, as built
+
+![Before and after fixes 1 to 4](images/anatomy-fixes-1-4.jpg)
+
+| Fix | Now | Checked against |
+|---|---|---|
+| 1 Groin | The ligament runs from hip point to pubic tubercle and crosses the artery at y +1.05. The artery divides about 3 cm below it. The stray vessels are gone. The nerve lies on iliopsoas, under fascia iliaca | [13, 16, 18] |
+| 2 Forearm | Cephalic and basilic veins are 6.9 cm apart across the scan. Radial and ulnar arteries and veins, both bones and the muscles are mapped. The median nerve lies between the finger flexors | [19, 24, 28, 29] |
+| 3 Aorta | It divides at y −4.3, level with the navel. The mesenteric artery leaves it near y +5 and diverges toward the feet. Front wall 6.4 cm deep at the navel. Every aneurysm is as wide as its name says, in the image and in the Cutaway | [14, 30 to 33] |
+| 4 Below the clavicle | The vein lies behind both pectoral muscles. The cords follow the artery. The cephalic vein joins the axillary vein | [11, 12] |
+
+`tests/anatomy.js` checks these points. What is still a guess is listed in the app under Help and sources.
 
 ![Eight views that show the main faults](images/anatomy-audit.jpg)
 

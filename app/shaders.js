@@ -15,7 +15,7 @@ uniform vec2 res;                    // beam texture size
 uniform vec3 fatL;                  // extra fat under the skin: thickness, start, height of the stretched slice
 uniform float P[32];                 // scene parameters
 const int MV=9;
-uniform int nV; uniform vec4 vA[MV],vD[MV],vB[MV],vK[MV];
+uniform int nV; uniform vec4 vA[MV],vD[MV],vB[MV],vK[MV],vG[MV],vH[MV];
 uniform vec4 tent; uniform vec3 tentDir;
 uniform vec3 jA,jB,jD; uniform float puls; // needle shaft, how far it is dragging the tissue, and the arterial beat
 
@@ -52,20 +52,24 @@ void nerve(vec2 q,vec2 r,vec3 p,float along){ float d=ell2(q,r); if(d<.05){ floa
 void tendon(vec2 q,vec2 r,vec3 bd,float along){ float d=ell2(q,r); if(d<.03){ float n=vn(vec3(q*vec2(26.,34.),along*.6)); float an=pow(abs(bd.z),14.);
    set(mix(.08,.2+.75*n*n,an),.75,9.); spec=.3*an*n; } }
 /* vessels, shared with the CPU side */
-float vesselWall; 
+float vesselWall; int vesselNear; // distance to the nearest vessel, and which one
+/* across, below and along a bent tube: nerves and ligaments */
+vec3 tube(vec3 p,vec3 a,vec3 d,vec2 b){ vec3 q=p-a,S=normalize(cross(d,vec3(0,0,1))); float t=dot(q,d); q-=d*t; return vec3(dot(q,S)-b.x*t*t,q.z-b.y*t*t,t); }
 bool vessels(vec3 pw,vec3 bd){ vec3 p=raw;
   vesselWall=9.;
   vec3 tp=p; if(tent.w>0.){ vec3 e=p-tent.xyz; tp=p-tentDir*tent.w*exp(-dot(e,e)/.05); }
-  int best=-1; float bd0=9.; vec3 bn=vec3(0); float bt=0.;
+  int best=-1; float bd0=9.; vec3 bn=vec3(0); vec2 bq=vec2(0),br=vec2(1); float bu=0.;
   for(int i=0;i<nV;i++){
     vec3 q=tp-vA[i].xyz,D=vD[i].xyz; float t=dot(q,D);
     vec3 S=normalize(cross(D,vec3(0,0,1)));
-    q-=D*t; float s=dot(q,S)-vB[i].x*t*t, z=q.z-vB[i].y*t*t; vec2 r=max(vB[i].zw,vec2(.012)); if(vK[i].x<.5) z+=.15*r.x*(min(s*s/(r.x*r.x),2.)-.35);
+    q-=D*t; float u=0.,du=0.; if(vG[i].w>.5){ float y=(vA[i].y+D.y*t-vG[i].x)/vG[i].y,a=abs(y); u=exp(-a*a*a); du=-3.*y*a*u*D.y/vG[i].y; } // a local bulge, see swell() in engine.js
+    float s=dot(q,S)-vB[i].x*t*t-vH[i].z*u, z=q.z-vB[i].y*t*t-vH[i].w*u; vec2 r=max(vB[i].zw+vH[i].xy*u,vec2(.012)); if(vK[i].x<.5) z+=.15*r.x*(min(s*s/(r.x*r.x),2.)-.35);
     float d=ell2(vec2(s,z),r); d=max(d,max(vA[i].w-t,t-vD[i].w));
-    if(d<bd0){ bd0=d; best=i; vec2 g=normalize(vec2(s,z)/(r*r)+1e-5); bn=S*g.x+vec3(0,0,1)*g.y; bt=t; }
+    if(d<bd0){ bd0=d; best=i; vec2 g=normalize(vec2(s,z)/(r*r)+1e-5); bn=S*g.x+vec3(0,0,1)*g.y; if(u>0.) bn=normalize(bn-D*du*(vH[i].x+vH[i].w*g.y)); bq=vec2(s,z); br=r; bu=u; }
   }
   if(best<0) return false;
-  vec4 K=vK[best]; bool art=K.x>.5; float w=art?clamp(vB[best].z*.2,.022,.09):.022;
+  vesselNear=best;
+  vec4 K=vK[best]; bool art=K.x>.5; float w=art?clamp(br.x*.2,.022,.09):.022;
   if(bd0>w){ vesselWall=bd0-w; return false; }
   float nb=pow(abs(dot(bn,bd)),3.);
   if(bd0>0.){ // wall
@@ -73,8 +77,9 @@ bool vessels(vec3 pw,vec3 bd){ vec3 p=raw;
     // Grazing rays return less of the wall. Keep the lumen boundary identical to vesselDist.
     set(art?.13+.3*outer:.16,.7+3.*(1.-smoothstep(.02,.3,abs(dot(bn,bd)))),K.w);
     spec=(art?.7*inner+.84*outer:.54)*(.03+.97*nb); mat=p; return true; }
+  if(vG[best].z>0.&&bd0>-vG[best].z*br.y*bu*(.65+.35*clamp(-bq.y/br.y,-.4,1.))){ float c1=vn(p*vec3(2.4,1.6,2.8)+5.); set(.11+.18*c1*c1,.52,39.); spec=0.; mat=p; vel=vec3(0); return true; } // clot on the wall of an aneurysm, thickest in front
   if(K.y>.5&&(bn.z*(vB[best].w+bd0)/vB[best].w+.75*vn(p*2.6)>-.12)){ float c1=vn(p*vec3(5.,3.,7.)); set(.035+.15*c1*c1,.5,39.); spec=0.; mat=p; vel=vec3(0); return true; }
-  set(art?.006:.006+.011*smoothstep(.45,.85,vn((p+vD[best].xyz*time*-.6)*vec3(2.6))),.12,K.w); spec=0.; vel=vD[best].xyz*K.z*(1.-.7*pow(clamp(1.+bd0/vB[best].z,0.,1.),2.)); mat=p+vel*time*.05; hard=0; return true;
+  set(art?.006:.006+.011*smoothstep(.45,.85,vn((p+vD[best].xyz*time*-.6)*vec3(2.6))),.12,K.w); spec=0.; vel=vD[best].xyz*K.z*(1.-.7*pow(clamp(1.+bd0/br.x,0.,1.),2.)); mat=p+vel*time*.05; hard=0; return true;
 }
 #ifdef ANATOMY
 /* Labelled anatomy: aL holds one structure number per cube, aD the distance to the nearest edge (r), how much bone (g) and how much gas (b). */
@@ -138,7 +143,7 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
 GLSL.scene.subclav = `
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),3.);
   fat(p); anatomy(p,bd); if(hard>0) return;
-  for(int i=0;i<3;i++){ float f=float(i); vec2 q=vec2(p.y-1.3-f*.24,z-2.4-f*.2)-vec2(p.x*.16,0.); nerve(q,vec2(.15,.13),p,p.x); }
+  NERVES
   skinLayer(p,z);
   if(vessels(p,bd)) return;
 }`;
@@ -146,10 +151,14 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
 GLSL.scene.femoral = `
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),3.);
   fat(p); anatomy(p,bd); if(hard>0) return;
-  float w=.08*sin(p.x*.8+p.y*.6); if(p.y<2.7&&p.x>-3.2&&p.x<2.6) fascia(z-1.25-w,.03,.8,bz);
-  nerve(vec2(p.x+1.55-.05*p.y,z-2.2-.08*(p.x+1.5)),vec2(.42,.16),p,p.y);
-  float ln0=ell(p-vec3(2.0,-.6,1.55),vec3(.55,.7,.3)); if(ln0<0.) set(ln0>-.16?.13:.8,.5,35.); spec+=ln(ln0,.02)*bz;
-  if(p.y>2.7&&p.y<3.4) { float l=ln(z-1.45-.05*(p.x+2.)*.5,.09); amp=mix(amp,.95,l); spec+=1.5*l; if(l>.5)tid=47.; }
+  vec3 lg=LIG; // across (toward the feet), below and along the inguinal ligament
+  float w=.08*sin(p.x*.8+p.y*.6); if(lg.x>0.&&p.x>-3.2&&p.x<2.6) fascia(z-1.25-w,.03,.8,bz);
+  // iliopsoas lies under the nerve, and its fascia runs between the nerve and the fascia lata
+  float u=p.x-.05*p.y,lift=(u+1.55)/.55; lift*=lift; float fi=2.35+.1*(u+1.7)*(u+1.7)+max(1.1*(u+.95),0.)+.8*max(-2.2-p.y,0.)-.36*exp(-lift*lift);
+  if(u>-4.&&u<-.8&&p.y>-3.2){ fascia(z-fi,.03,.9,bz); if(abs(z-fi)<.03) tid=49.; }
+  NERVES
+  float ln0=ell(p-vec3(2.15,-2.5,1.5),vec3(.55,.7,.3)); if(ln0<0.) set(ln0>-.16?.13:.8,.5,35.); spec+=ln(ln0,.02)*bz;
+  if(lg.z<LIGR.z){ float l=ln(lg.y,LIGR.y)*smoothstep(LIGR.x+.07,LIGR.x-.07,abs(lg.x)); amp=mix(amp,.95,l); spec+=1.5*l; if(l>.5)tid=47.; }
   skinLayer(p,z);
   if(vessels(p,bd)) return;
 }`;
@@ -171,77 +180,35 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
   if(vessels(p,bd)) return;
 }`;
 
-/* Peripheral IV (forearm / antecubital superficial veins, brachial artery, median nerve, radius/ulna). */
+/* Peripheral IV: upper third of the right forearm, palm up. Muscles, radius and ulna are mapped. */
 GLSL.scene.piv = `
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),3.);
-  fat(p*1.6);
-  float fz=.86+.12*sin(p.x*1.1+.4)+.04*sin(p.y*.5);
-  if(z>fz){ muscle(p*1.9,vec3(.04,1.,.03)); tid=3.;
-    float sept=abs(p.x+.15-.05*p.y-.18*sin(z*1.8)); fascia(sept,.05,.55,bz); }
-  fascia(z-fz,.032,.95,bz);
-  // Forearm bones deep to flexor muscles
-  float r1=length(vec2(p.x-.95,z-2.55))-.55, r2=length(vec2(p.x+1.15,z-2.75))-.58;
-  if(min(r1,r2)<0.){ hard=1; tid=49.; return; }
-  nerve(vec2(p.x+.14-.02*p.y,z-1.36),vec2(.17,.11),p*1.4,p.y);
+  fat(p*1.6); anatomy(p,bd); if(hard>0) return;
+  NERVES
   skinLayer(p*1.6,z*1.4);
   if(vessels(p,bd)) return;
 }`;
 
-/* Abdominal Aorta (AAA screening). x: patient left, y: cranial, z: depth.
-   P[0]: aorta outer radius (cm), P[1]: thrombus thickness fraction, P[2]: pulse, P[3]: breath, P[4]: bowel gas amount */
+/* Abdominal aorta. x: patient left, y: toward the head, z: depth. Organs, spine and branches are mapped; the great vessels are the tubes in SCENES.aorta.
+   P[3]: breath, P[4]: bowel gas amount */
 GLSL.scene.aorta = `
-void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),2.);
+uniform sampler2D aP; // r: height of the skin
+void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float bz=pow(abs(bd.z),2.),z=p.z-texture(aP,((p-aO)/aS).xy).x;
   if(z<.18){ set(.26,.7,1.); spec=skinTex(z); return; }
   fat(p*.9);
-  float f1=1.45+.12*sin(p.x*.6), f2=2.55+.14*sin(p.x*.7+.8);
-  if(z>f1&&z<f2){ float alba=smoothstep(.12,.55,abs(p.x)); muscle(p*.85,vec3(0.,1.,0.)); amp=mix(.36,amp,alba); tid=3.; }
-  fascia(z-f1,.045,.75,bz); fascia(z-f2,.05,.95,bz);
-  // Overlying bowel gas parts laterally as probe pressure increases (graded compression)
+  if(vessels(p,bd)) return;
+  float wall=vesselWall; int near=vesselNear;
+  anatomy(p,bd); if(hard>0) return;
+  // Overlying bowel gas parts to the sides as the probe is pressed down (graded compression)
   float clearW=smoothstep(.08,.54,press)*4.2;
-  if(z>3.0&&z<5.6&&P[4]>.05&&abs(p.x)>clearW-.35){
-    float gx=abs(p.x)-clearW, gn=vn(vec3(p.x*.9,p.y*.75+P[3]*.25,z*.9)+4.2);
+  if(z>2.5&&z<5.1&&P[4]>.05&&abs(p.x)>clearW-.35&&(aKind==0||aKind==10)){
+    float gx=abs(p.x)-clearW, gn=vn(vec3(p.x*.9,p.y*.75+P[3]*.25,p.z*.9)+4.2);
     if(gn>.46-P[4]*.16&&gx>-.1){ hard=2; tid=42.; return; }
   }
-  // Retroperitoneal background tissue
-  if(z>=f2){ float bg=vn(p*vec3(.9,.7,1.4)+2.); set(.10+.13*bg*bg,.52,40.); spec=.15*ln(abs(bg-.55),.04)*bz; }
-  // Lumbar vertebral body anterior cortex + strong acoustic shadow
-  float spZ=11.3+.11*p.y, spD=ell2(vec2(p.x,z-(spZ+1.35)),vec2(2.35,1.35));
-  if(spD<0.){ hard=1; tid=41.; return; }
-  // Abdominal aorta (just anterior and slightly left of spine)
-  float aoR0=max(P[0],.95), bulge=exp(-pow((p.y+.4)/3.8,2.0));
-  float aoR=mix(1.0,aoR0,bulge)*(1.+.045*P[2]);
-  vec2 aoC=vec2(.72-.04*p.y,spZ-.22-aoR);
-  float aoD=length(p.xz-aoC)-aoR;
-  float wallW=.16;
-  if(aoD<wallW&&p.y>-9.&&p.y<8.){
-    if(aoD>=0.){ vec2 n2=normalize(p.xz-aoC+1e-4); float nb=pow(abs(dot(vec3(n2.x,0.,n2.y),bd)),2.5);
-      set(.26+.28*ln(aoD,wallW*.45),.68+2.2*(1.-smoothstep(.05,.35,abs(dot(vec3(n2.x,0.,n2.y),bd)))),59.);
-      spec=(.95*ln(aoD,wallW*.32)+.75*ln(aoD-wallW,wallW*.35))*(.15+.85*nb); mat=p; return; }
-    // Optional crescentic mural thrombus inside AAA
-    if(P[1]>.04&&aoR>1.35){
-      float thk=P[1]*aoR*bulge*(.65+.35*clamp((aoC.y-p.z)/aoR,-.4,1.));
-      if(aoD>-thk){ float tn=vn(p*vec3(2.4,1.6,2.8)+5.); set(.11+.18*tn*tn,.52,39.); spec=.18*ln(aoD+thk,.05)*bz; mat=p; return; }
-    }
-    set(.006,.12,59.); spec=0.; vel=vec3(0.,-1.,0.)*(10.+68.*P[2]); mat=p+vel*time*.03; return;
-  }
-  // Inferior vena cava (right of midline, oval, compresses with probe pressure)
-  float ivcRx=1.08*(1.+.18*press), ivcRz=max(.14,.78*(1.-.68*smoothstep(.08,.65,press))*(1.-.22*P[3]));
-  vec2 ivcC=vec2(-1.62+.03*p.y,spZ-1.45);
-  float ivcD=ell2(p.xz-ivcC,vec2(ivcRx,ivcRz));
-  if(ivcD<.08&&p.y>-9.&&p.y<8.){
-    if(ivcD>=0.){ set(.2,.6,25.); spec=.55*bz; mat=p; return; }
-    set(.006,.12,25.); spec=0.; vel=vec3(0.,1.,0.)*(14.+6.*P[3])*(1.-.5*press); mat=p+vel*time*.03; return;
-  }
-  // Superior mesenteric artery (bright echogenic collar anterior to upper aorta)
-  if(p.y>-1.&&p.y<5.5){
-    vec2 smaC=vec2(.62,aoC.y-aoR-1.45-.12*max(0.,p.y));
-    float smaD=length(p.xz-smaC)-.32;
-    if(smaD<.35){ if(smaD<0.){ set(.006,.12,7.); vel=vec3(0.,-1.,0.)*(8.+45.*P[2]); mat=p; return; }
-      set(.48+.16*vn(p*4.),.58,7.); spec=.5*ln(smaD,.06)*bz; mat=p; return; }
-  }
+  // a bright collar of fat surrounds the superior mesenteric artery
+  if(near==2&&wall<.3&&aKind==0){ float c=smoothstep(.3,.16,wall); amp=mix(amp,.48+.16*vn(p*4.),c); spec=mix(spec,.2*bz,c); }
 }`;
 
-/* Lung: y is cranial, ribs run across. P: 0 slide(cm) 1 bline density 2 lung point y (or -99) 3 effusion 4 consolidation 5 resp 6 pulse 7 irregular pleura */
 GLSL.scene.lung = `
 uniform highp sampler2D aP; // over (x,y): r skin, g pleura. Over (x,z): b top of the diaphragm. All in cm.
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0;
@@ -557,12 +524,12 @@ precision highp float; uniform sampler2D t0; uniform float line,h; out vec4 o; v
 GLSL.show = `#version 300 es
 precision highp float; precision highp sampler2D; uniform sampler2D t0,t1,tm; uniform vec4 vp; uniform vec4 pGeo; uniform float depth,ppc,color,power,cmap,vmax,dopBase,tint,mode,sweep,flip; uniform vec4 box; uniform vec2 res; out vec4 o;
 vec3 pal(float i,float kind){
-  if(kind==7.||i==7.||i==20.||i==38.||i==59.) return vec3(1.,.28,.24);
+  if(kind==7.||i==20.||i==38.) return vec3(1.,.28,.24);
   if(kind==8.||i==25.||i==33.) return vec3(.22,.58,1.);
   if(i==15.||i==18.) return vec3(1.,.38,.32);
   if(i==16.||i==19.) return vec3(.28,.68,1.);
   if(i==24.||i==26.||i==30.||i==58.||kind==12.) return vec3(.20,.94,.88);
-  if(kind==4.||i==5.||i==34.||i==41.||i==49.) return vec3(1.,.94,.76);
+  if(kind==4.||i==5.||i==34.) return vec3(1.,.94,.76);
   if(i==6.||i==8.||i==36.||i==39.||i==55.||i==28.||i==10.||(i>=21.&&i<=23.)) return vec3(1.,.80,.26);
   if(i==43.||(kind>=15.&&kind<=17.)) return vec3(.82,.54,1.);
   if(kind==13.) return vec3(.86,.48,.26);

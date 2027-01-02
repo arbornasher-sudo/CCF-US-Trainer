@@ -1,10 +1,10 @@
 /* Offline-capable Service Worker (network-first so updates always load fresh, cache fallback when offline). */
-const CACHE = 'ust-v4';
+const CACHE = 'ust-v5';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './icon.svg',
   './shaders.js', './engine.js', './scenes.js', './sim.js', './content.js',
   './maps.js', './body.js', './marks.js', './coach.js', './patient.js', './anime.min.js', './anim.js', './app.js',
-  './anat.js', './anat2.js', './anat3.js', './anat4.js'
+  './anat.js', './anat2.js', './anat3.js', './anat4.js', './anat5.js'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {}));

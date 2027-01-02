@@ -68,7 +68,7 @@ function needleCrossing(){ const n=sim.needle,b=sim.basis; if(!n||!b||n.len<.05)
 function needleGuide(){ const n=sim.needle,len=n?n.len:0,tip=tipState({plane:mod.plane,crossing:needleCrossing(),seen:!!n&&len>=.05&&tipSeen(sim.project(n.tip))}),fault=sim.wire?null:worstFault((n?.faults||[]).filter(f=>!f.quiet));
   return {tip,fault,action:primaryAction({exam,step,wire:!!sim.wire,confirmed:sim.confirmed,fault,inTarget:!!sim.tipIn?.target,inVessel:!!sim.tipIn,len,press:sim.press,tip:tip.state,ahead:!!n&&len>=.05&&tip.state==='seen'&&targetAhead(n)})}; }
 /* does the needle's line meet the target vessel before the pleura, bone, a nerve or another artery? */
-function targetAhead(n){ const T=sim.targetV(); if(!T) return false; for(let l=n.len;l<=mod.max;l+=.04){ const p=V3.add(n.entry,n.dir,l),z=squash(sim.key,sim.press,p[2]); if(vesselDist(T,p)<0) return true; if(sim.sc.solid?.([p[0],p[1],z])||(mod.nerves||[]).some(e=>Math.hypot(p[0]-e[0],z-e[1])<e[2])||sim.vs.some(v=>v.art&&v.name!==T.name&&vesselDist(v,p)<0)) return false; } return false; }
+function targetAhead(n){ const T=sim.targetV(); if(!T) return false; for(let l=n.len;l<=mod.max;l+=.04){ const p=V3.add(n.entry,n.dir,l),z=squash(sim.key,sim.press,p[2]); if(vesselDist(T,p)<0) return true; if(sim.sc.solid?.([p[0],p[1],z])||(mod.nerves||[]).some(e=>nerveDist(e,[p[0],p[1],z])<0)||sim.vs.some(v=>v.art&&v.name!==T.name&&vesselDist(v,p)<0)) return false; } return false; }
 function debriefSvg(){ const S=sim.stats,T=sim.targetV(); if(!S?.path?.length||!T) return '';
   const long=mod.plane==='in',side=V3.norm(V3.cross(T.d,[0,0,1])),o=T.a;
   const to2=p=>{ const q=V3.sub(p,o); return [long?V3.dot(q,T.d):V3.dot(q,side),p[2]]; };
@@ -82,7 +82,7 @@ function debriefSvg(){ const S=sim.stats,T=sim.targetV(); if(!S?.path?.length||!
   for(const v of sim.vs){ const[cx,cz]=to2(v.a); const col=v.art?'#ef4444':'#3b82f6',fill=v.art?'rgba(239,68,68,0.22)':'rgba(59,130,246,0.22)';
     if(long){ shapes+=`<rect x="12" y="${Y(cz-v.rz).toFixed(1)}" width="${W-24}" height="${Math.max(4,v.rz*2*sy).toFixed(1)}" rx="3" fill="${fill}" stroke="${col}" stroke-width="${v.name===T.name?1.8:1}"/>`; }
     else { shapes+=`<ellipse cx="${X(cx).toFixed(1)}" cy="${Y(cz).toFixed(1)}" rx="${Math.max(3,v.rx*sx).toFixed(1)}" ry="${Math.max(3,v.rz*sy).toFixed(1)}" fill="${fill}" stroke="${col}" stroke-width="${v.name===T.name?1.8:1}"/>`; } }
-  for(const e of mod.nerves||[]){ const[cx,cz]=to2([e[0],o[1],e[1]]); shapes+=`<circle cx="${X(cx).toFixed(1)}" cy="${Y(cz).toFixed(1)}" r="${Math.max(2.5,e[2]*sx).toFixed(1)}" fill="rgba(255,210,77,0.28)" stroke="#ffd24d" stroke-width="1"/>`; }
+  for(const e of mod.nerves||[]){ const[cx,cz]=to2(e.d?vesselPoint(e,(o[1]-e.a[1])/e.d[1]):[e[0],o[1],e[1]]); shapes+=`<circle cx="${X(cx).toFixed(1)}" cy="${Y(cz).toFixed(1)}" r="${Math.max(2.5,(e.d?e.rx:e[2])*sx).toFixed(1)}" fill="rgba(255,210,77,0.28)" stroke="#ffd24d" stroke-width="1"/>`; }
   for(let i=1;i<pts.length;i++){ const a=pts[i-1],b=pts[i]; shapes+=`<line x1="${X(a.xy[0]).toFixed(1)}" y1="${Y(a.xy[1]).toFixed(1)}" x2="${X(b.xy[0]).toFixed(1)}" y2="${Y(b.xy[1]).toFixed(1)}" stroke="${b.vis?'#6ee7b7':'#ff8447'}" stroke-width="2.2" ${b.vis?'':'stroke-dasharray="3 2.5"'} stroke-linecap="round"/>`; }
   const end=pts[pts.length-1]; shapes+=`<circle cx="${X(end.xy[0]).toFixed(1)}" cy="${Y(end.xy[1]).toFixed(1)}" r="3.4" fill="#fff" stroke="#0b1318" stroke-width="1.2"/>`;
   return `<div class="debrief"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Needle tip trajectory debrief">${shapes}</svg><div class="debrief-leg"><span><i class="lg-vis"></i>Tip in beam</span><span><i class="lg-off"></i>Tip off beam</span></div></div>`; }
@@ -103,11 +103,13 @@ function settle(n){ if(!n.faults?.length) return; const T=sim.targetV(),o={len:n
 function moveOn(n){ if(!n.faults?.some(f=>f.quiet)) return; n.faults=n.faults.filter(f=>!f.quiet); n.in[sim.targetV().i]='in'; }
 /* pulling back from a to b: which vessels the tip is in again, and which it has left by the way it came */
 function backOut(n,a,b){ for(let l=a;l>b;){ l=Math.max(b,l-.04); const p=V3.add(n.entry,n.dir,l); for(const v of sim.vs){ const st=n.in[v.i]; if(!st) continue; const D=vesselDist(v,p); if(D<0){ n.in[v.i]='in'; if(st==='through'&&v.name===sim.targetV().name&&n.faults) n.faults=n.faults.filter(f=>f.kind!=='post'); } else if(st==='in'&&D>.03) n.in[v.i]=''; } } }
+/* distance from p to the edge of a nerve: a tube from NERVES in scenes.js, or [x, depth, radius] */
+const nerveDist=(e,p)=>e.d?vesselDist(e,p):Math.hypot(p[0]-e[0],p[2]-e[1])-e[2];
 /* what the tip meets at p; true when bone or cartilage stops it. side: the needle is being swung, not pushed */
 function touch(n,p,side){ const S=sim.stats,nz=squash(sim.key,sim.press,p[2]),sol=sim.sc.solid&&sim.sc.solid([p[0],p[1],nz]),q=sim.project(p);
   if(sol==='lung'){ if(!n.ev.lung){n.ev.lung=1;S.lung++;slip(n,'lung')} }
   else if(sol){ if(!n.ev.bone){n.ev.bone=1;S.bone++;slip(n,'hard',sol==='trachea'?'the windpipe':sol==='bone'?'bone':'the '+sol,'bone')} return true; }
-  for(const e of mod.nerves||[]) if(Math.hypot(p[0]-e[0],nz-e[1])<e[2]&&!n.ev['n'+e[0]]){ n.ev['n'+e[0]]=1; S.nerve++; slip(n,'nerve','','n'+e[0]); }
+  (mod.nerves||[]).forEach((e,i)=>{ if(nerveDist(e,[p[0],p[1],nz])<0&&!n.ev['n'+i]){ n.ev['n'+i]=1; S.nerve++; slip(n,'nerve','','n'+i); } });
   for(const v of sim.vs){ const D=vesselDist(v,p),lim=Math.min(v.art?.1:.13,v.rz*.45),st=n.in[v.i],T=sim.targetV();
     if(!st&&D<-lim*.85){ n.in[v.i]='in'; if(v.name!==T.name&&v.art){ S.art++; slip(n,'art',v.name.toLowerCase()) } }
     if(n.in[v.i]==='in'&&D<0&&tipSeen(q)&&v.name===T.name) S.entry=true;

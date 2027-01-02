@@ -24,7 +24,7 @@ for sd,s,cl,hip,cc,r10 in(('R',1,'FJ3362','FJ3152','FJ3345','FJ3330'),('L',-1,'F
     c=part(cl);mid=c[abs(c[:,0]*s-7.8)<.5];add('clav'+sd,'Clavicle',mid.mean(0),'bone')
     h=part(hip);a=h[(h[:,2]>94)&(h[:,0]*s>8)];ASIS[sd]=pick(a,lambda v:v[:,1]);add('asis'+sd,'Hip point (ASIS)',ASIS[sd],'bone')
     b=h[(h[:,2]<94)&(abs(h[:,0]*s-2.4)<.5)];TUB[sd]=pick(b,lambda v:v[:,1]+.8*v[:,2]);add('tub'+sd,'Pubic tubercle',TUB[sd],'bone')
-    add('groin'+sd,'Groin crease',(ASIS[sd]+TUB[sd])/2,'derived')
+    add('groin'+sd,'Inguinal ligament',(ASIS[sd]+TUB[sd])/2,'derived')
     k=part(cc);add('margin'+sd,'Costal margin',pick(k,lambda v:-v[:,2]),'bone')
     r=part(r10);add('rib10'+sd,'Tenth rib',pick(r,lambda v:v[:,0]*s),'bone')
 h=part('FJ3152','FJ3288');sy=h[abs(h[:,0])<1.2];add('pubis','Pubic bone',pick(sy,lambda v:v[:,2]),'bone',front=True)

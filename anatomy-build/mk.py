@@ -2,6 +2,10 @@ from vox import *;import sys,vox,gzip,base64
 key=sys.argv[1];t0=time.time()
 SC['subclav'].update(cx=-11,cy=126.75)
 SC['axillary']=dict(ex=[0,-1,0],ey=[0,0,1],n=[-1,0,0],cx=2.5,cy=126.5,size=12,sig=3,e=.8,box=(-5,5,-5,5.6,7),vx=.06,floor=-14,part=1)
+# upper third of the forearm, palm up, turned a little toward the cephalic vein: the same frame as SC.piv in app/patient.js
+def unit(v): return np.array(v,float)/np.linalg.norm(v)
+_y=unit([-2.5,-3.5,21]);_x=unit(np.cross(_y,[0,1,0]));_n=np.cross(_x,_y);_t=15*R;_x,_n=_x*c(_t)-_n*s(_t),_n*c(_t)+_x*s(_t);_o=np.array([23,-2,104.])+_x*.45
+SC['piv']=dict(ex=_x.tolist(),ey=_y.tolist(),n=_n.tolist(),cx=float(_o@_x),cy=float(_o@_y),size=14,sig=3,e=.5,box=(-5,4.6,-5.4,6.4,4.4),vx=.05,floor=-6)
 S=SC[key]
 if S.get('part'): vox.field=lambda S:(np.zeros((193,193)),-15.0,2*S['size']/192)
 # our vessel centre lines: point, direction ; model parts that they replace
@@ -9,9 +13,13 @@ PAIR={'ij':[((.42,0,1.7),(.02,1,.03),['FJ3585','FJ3583']),((-.66,0,2.08),(-.03,-
 'subclav':[((0,-.4,2.1),(.93,.33,-.04),['FJ2269','FJ3587']),((0,.55,2.5),(-.94,-.3,0),['FJ2268','FJ3579'])],
 'femoral':[((-.45,0,2.2),(-.03,-1,-.03),['FJ2143','FJ3567']),((.74,0,2.42),(0,1,.04),['FJ2144','FJ3568'])],
 'radial':[((0,0,.31),(-.02,-1,-.03),['FJ2294'])],
-'axillary':[((0,0,1.6),(-.03,-1,0),['FJ2271','FJ2268'])]}[key]
+'axillary':[((0,0,1.6),(-.03,-1,0),['FJ2271','FJ2268'])],
+'piv':[]}[key] # the forearm vessels follow the mapped ones, so nothing is moved
 ax=0 if key=='subclav' else 1
 DROP={k for p in PAIR for k in p[2]}|{'FJ2270','FJ2144','FJ2145','FJ2135','FJ2272','FJ2296','FJ2271','FJ2341','FJ2277'}
+# vessels of the belly wall, thigh and heel that the source runs through the groin at the wrong place or under the wrong name
+if key=='piv': DROP|={'FJ2286','FJ2294','FJ2310','FJ2312'}
+if key=='femoral': DROP|={'FJ3614','FJ2178','FJ3615','FJ2203','FJ2195'}
 def cls(k,n,L,p):
     l=n.lower()
     if k in DROP: return 0
@@ -61,7 +69,7 @@ for P,dl in zip(Q,D):
     pc=np.interp(al,s,P[:,o]);pz=np.interp(al,s,P[:,2]);w=1/(.12+(lat-pc)**2);W=W+w
     r=np.clip(zz/pz,0,1.0)**1.0;fade=np.exp(-((lat-pc)/3.6)**2)
     for j in range(3): T[j]+=w*np.interp(al,s,dl[:,j])*r*(1 if j==2 else fade)
-T/=W
+if PAIR: T/=W
 xm,ym,zm=xx+T[0],yy+T[1],zz+T[2]
 e=S['e'];hx,hy=xm[0]*0,0
 def Nn(x,y):

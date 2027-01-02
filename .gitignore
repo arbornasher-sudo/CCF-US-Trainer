@@ -10,4 +10,5 @@ anatomy-build/skin.json
 anatomy-build/*.npz
 anatomy-build/vol_*.json
 anatomy-build/fast_*.json
+anatomy-build/aorta.json
 __pycache__/

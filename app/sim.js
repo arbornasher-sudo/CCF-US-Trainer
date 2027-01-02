@@ -30,7 +30,7 @@ class Sim{
   project(p){ const b=this.basis,q=V3.sub(p,b.o),x=V3.dot(q,b.l),z=V3.dot(q,b.a),el=V3.dot(q,b.e),[t,h,r,w]=this.geo; let u,d; if(!t){u=(x-z*w)/h*.5+.5;d=z}else{const R=Math.hypot(x,z+r);u=Math.atan2(x,z+r)/h*.5+.5;d=R-r} return{u,d,el,px:this.toPx(u,d),in:u>=0&&u<=1&&d>=0&&d<=this.depth}; }
   world(u,d){ const b=this.basis,[t,h,r,w]=this.geo; if(!t) return V3.add(V3.add(b.o,b.l,(u*2-1)*h+d*w),b.a,d); const a=(u*2-1)*h; return V3.add(V3.add(b.o,b.l,Math.sin(a)*(r+d)),b.a,Math.cos(a)*(r+d)-r); }
   tick(dt){ const m=this.m,s=this.sc; if(!m.frozen){ this.t+=dt; const h=this.key==='heart'?this.heart:{hr:72}; this.ph.step(dt,this.key==='heart'?h.hr:72,this.key==='lung'||FLANK[this.key]?16:14,0,this.legs); this.sweep=(this.sweep+dt/this.sweepLen)%1; }
-    this.basis=basisOf(this.pose,s.skin); this.vs=this.ph.vessels(s,this.press,this.head,this.key,{headTurn:this.headTurn});
+    this.basis=basisOf(this.pose,s.skin); this.vs=this.ph.vessels(this.key==='aorta'?{...s,vessels:aortaTubes(this.aorta)}:s,this.press,this.head,this.key,{headTurn:this.headTurn});
     const P=this.key==='heart'?this.ph.heart(this.heart):this.key==='lung'?this.ph.lung(this.lung):this.key==='aorta'?this.ph.aorta(this.aorta):FLANK[this.key]?this.ph.fast(this.trauma,this.key,{bladder:this.key==='pelvis'&&this.bladder?bladderShape(this.bladder.ml):null,female:this.key==='pelvis'&&this.female}):new Float32Array(32); this.P=P; if(this.preFrame) this.preFrame(dt);
     this.layout(); const pt=this.probeType,lin=pt==='linear',n=this.needle;
     const airK=pt!=='phased'?clamp(1-this.press/.12,0,1):0, rLift=clamp((Math.abs(this.pose.rock)-28)/17,0,1)*airK, tLift=clamp((Math.abs(this.pose.tilt)-42)/18,0,1)*airK;

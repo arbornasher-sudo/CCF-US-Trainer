@@ -6,11 +6,11 @@ const fr=(ex,ey,n,cx,cy)=>({ex,ey,n,cx,cy}),yaw=30*RAD,wr=[-.28,0,-.96];
 /* ex, ey and n are the scene axes in the body model (x to the patient's right, y front, z head); cx, cy place the scene origin. size is half the grid width. win is the drape opening: centre and half sizes. arm: the right arm is held out, abducted and rolled outward by these degrees. */
 const SC={
  ij:{f:fr([C(yaw),-S(yaw),0],[0,0,-1],[S(yaw),C(yaw),0],1.08,-144.6),size:24,floor:-9,win:[.2,-.1,4.5,4.6],view:[.2,.4,15.5]},
- subclav:{f:fr([-1,0,0],[0,-.42,.9075],[0,.9075,.42],-11,126.75),size:24,floor:-14,win:[0,.2,5.4,4.6],view:[0,.6,16.5]},
+ subclav:{reach:4.7,f:fr([-1,0,0],[0,-.42,.9075],[0,.9075,.42],-11,126.75),size:24,floor:-14,win:[0,.2,5.4,4.6],view:[0,.6,16.5]},
  femoral:{f:fr([-1,0,0],[0,0,1],[0,1,0],-4.6,88.4),size:24,floor:-14,win:[-.7,0,4.4,5.2],view:[-.2,.4,16.5]},
  radial:{f:fr([-.96,0,-.28],[-.28,0,.96],[0,1,0],-.96*27-.28*91.4,-.28*27+.96*91.4),size:12,floor:-4.6,win:[.1,.9,3,4.2],view:[.1,.9,10.5],small:1},
  axillary:{f:null,arm:[90,60],size:24,floor:-14,win:[0,.2,4.6,4.8],view:[0,.4,16]},
- piv:{f:null,size:14,floor:-6,win:[.2,.4,3.4,4.2],view:[.2,.5,12],small:1},
+ piv:{f:null,size:14,floor:-6,win:[0,.4,5,4.4],view:[0,.5,13],small:1},
  aorta:{f:fr([-1,0,0],[0,0,1],[0,1,0],0,108),size:30,floor:-22,view:[0,0,38],body:1},
  phantom:{size:14,floor:-7,view:[.3,.8,19],syn:(x,y)=>{const d=Math.max(Math.abs(x-.3)-8.7,Math.abs(y-1.1)-5.6);return d>0?-7:-.35*ss(-.5,0,d)}},
  lung:{f:fr([-Math.SQRT1_2,Math.SQRT1_2,0],[0,0,1],[Math.SQRT1_2,Math.SQRT1_2,0],-3,125.5),size:30,floor:-22,view:[1.5,1,31],body:1},
@@ -23,7 +23,7 @@ const SH=[17.2,137],AX=V3.norm([-7.5,-1.5,42]),swingArm=(p,[ab,roll],point=1)=>{
 /* inner side of the right upper arm, a hand's breadth below the armpit */
 { const A=SC.axillary,v=p=>swingArm(p,A.arm,0),o=swingArm([16.8,-4,111],A.arm),ex=v([0,-1,0]),ey=v([0,0,1]); A.f=fr(ex,ey,v([-1,0,0]),V3.dot(o,ex),V3.dot(o,ey)); }
 /* upper third of the right forearm, palm up, along the line from wrist to elbow */
-{ const ey=V3.norm([-2.5,-3.5,21]),ex=V3.norm(V3.cross(ey,[0,1,0])),n=V3.cross(ex,ey),o=[23,-2,104]; SC.piv.f=fr(ex,ey,n,V3.dot(o,ex),V3.dot(o,ey)); }
+{ const ey=V3.norm([-2.5,-3.5,21]),x=V3.norm(V3.cross(ey,[0,1,0])),y=V3.cross(x,ey),a=15*RAD,ex=V3.add(V3.mul(x,C(a)),y,-S(a)),n=V3.add(V3.mul(y,C(a)),x,S(a)),o=V3.add([23,-2,104],x,.45); /* turned 15 degrees toward the cephalic vein, as in anatomy-build/mk.py */ SC.piv.f=fr(ex,ey,n,V3.dot(o,ex),V3.dot(o,ey)); }
 let gl,cv,prog,U={},raw=null,cache={},bodyVao=null,dead=false,cur=null,sig='',az=0,azT=0,el=52,elT=52,VP,eye,tex,camPreset='front';
 
 const VS=`#version 300 es
@@ -196,7 +196,7 @@ function render(sim,xray,needle){ const key=sim.key,s=build(key),W=cv.width,H=cv
  const draw=(m,mat,col=[1,1,1],al=1,M=ID)=>{ gl.uniform1i(U.mat,mat); gl.uniform3fv(U.col,col); gl.uniform1f(U.alpha,al); gl.uniformMatrix4fv(U.M,false,M); gl.bindVertexArray(m.v); gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_INT,0); }, once=(m,...r)=>{const v=up(m);draw(v,...r);free(v)};
  const whole=wv>0&&!!s.f,bare=(!gown||whole)&&!!s.f,drawn=bare?bareSkin(s):s.skin; if(bare) gl.uniform1f(U.isBody,1); gl.uniform1f(U.cut,0);
  const skinMat=key==='phantom'?12:0,skinCol=key==='phantom'?[.24,.47,.56]:[1,1,1],skin=o=>{ draw(drawn,skinMat,skinCol,o); if(s.patch) draw(s.patch,skinMat,skinCol,o); };
- if(xray){ skin(); gl.clear(gl.DEPTH_BUFFER_BIT); /* the mapped tissue ends just past the drape's opening: with no drape, stop it there */ gl.uniform1f(U.cut,bare&&s.win?2:0); const cut=key==='phantom'?6.4:s.size*.45; for(const v of sim.vs){
+ if(xray){ skin(); gl.clear(gl.DEPTH_BUFFER_BIT); /* the mapped tissue ends just past the drape's opening: with no drape, stop it there */ gl.uniform1f(U.cut,bare&&s.win?2:0); const cut=key==='phantom'?6.4:s.reach||s.size*.45; for(const v of sim.vs){
     const ts=[];
     for(let t=Math.max(v.t[0],-cut);t<=Math.min(v.t[1],cut)+.01;t+=.4){
       const y=v.a[1]+v.d[1]*t;
@@ -237,22 +237,21 @@ function nets(V,nx,ny,nz,iso,pt){ const id=new Int32Array(nx*ny*nz).fill(-1),P=[
  const N=new Float32Array(P.length),p=Float32Array.from(P),i=Uint32Array.from(I); facing(p,N,i); return{P:p,N,T:new Float32Array(P.length/3*2),I:i}; }
 /* free fluid as a red shape, rebuilt when the amount changes */
 function freeMesh(s,sim){ const A=ANAT[s.key],f=A?.free,amt=sim.P?.[9]||0; if(!f?.v||!amt) return null; if(s.fm?.amt===amt) return s.fm.m; if(s.fm) free(s.fm.m); const[a,b,c]=f.n,V=new Float32Array(a*b*c),lv=amt*255/1.6; for(let i=0;i<V.length;i++) V[i]=lv-f.v[i]; const g=A.g*2,m=nets(V,a,b,c,0,(x,y,z)=>place(s,[A.o[0]+(x+.5)*g,A.o[1]+(y+.5)*g,A.o[2]+(z+.5)*g],s.key)); s.fm={amt,m:m.I.length?up(m):null}; return s.fm.m; }
-const ORG=[[/./,[4],[.94,.89,.77],13],[/costal|disc/i,[3,11],[.64,.79,.87],13],[/^Liver/,[13],[.50,.18,.12],6],[/kidney/i,[13],[.64,.27,.20],6],[/^kidney|^renal [ps]/i,[15,16,17],[.64,.27,.20],6],[/^Bladder/,[12,14],[.82,.69,.36],6],[/^Rectum|^Colon/,[9,10],[.72,.52,.43],6],[/^Spleen/,[13],[.46,.15,.27],6],[/^Stomach/,[9,10],[.74,.52,.43],6],[/^Gallbladder/,[12],[.24,.50,.22],6],[/^Trachea|cartilage of/i,[5],[.72,.82,.86],13],[/aorta/i,[7],[.78,.11,.09],6]];
-function organs(s,key){ const A=typeof ANAT!=='undefined'&&ANAT[key]; if(s.org||!A||!A.u) return s.org||[]; s.org=[]; const[nx,ny,nz]=A.n,st=Math.max(1,Math.ceil(Math.max(nx,ny,nz)/84)),mx=Math.floor(nx/st),my=Math.floor(ny/st),mz=Math.floor(nz/st),mesh=(V,a,b,c,g,o,iso,col,beat=0,mat=6)=>{ const m=nets(V,a,b,c,iso,(x,y,z)=>place(s,[o[0]+(x+.5)*g,o[1]+(y+.5)*g,o[2]+(z+.5)*g],key)); if(m.I.length){ const q=[0,0,0],n=m.P.length/3; for(let i=0;i<m.P.length;i++) q[i%3]+=m.P[i]/n; s.org.push({m:up(m),col,beat,mid:q,mat}); } };
- for(const[re,ks,col,mat]of ORG){ const on=new Uint8Array(256); let any=0; A.names.forEach((n,i)=>{ if(ks.includes(n[1])&&re.test(n[0])) any=on[i]=1; }); if(!any) continue; const V=new Float32Array(mx*my*mz); for(let z=0,o=0;z<mz;z++)for(let y=0;y<my;y++)for(let x=0;x<mx;x++,o++){ let t=0; for(let c=0;c<st;c++)for(let b=0;b<st;b++)for(let a=0;a<st;a++) t+=on[A.L[x*st+a+nx*(y*st+b+ny*(z*st+c))]]; V[o]=t/st**3; } mesh(V,mx,my,mz,A.g*st,A.o,.42,col,0,mat); }
+const ORG=[[/./,[4],[.94,.89,.77],13],[/costal|disc/i,[3,11],[.64,.79,.87],13],[/^Liver/,[13],[.50,.18,.12],6],[/kidney/i,[13],[.64,.27,.20],6],[/^kidney|^renal [ps]/i,[15,16,17],[.64,.27,.20],6],[/^Bladder/,[12,14],[.82,.69,.36],6],[/^Rectum|^Colon/,[9,10],[.72,.52,.43],6],[/^Spleen/,[13],[.46,.15,.27],6],[/^Stomach/,[9,10],[.74,.52,.43],6],[/^Gallbladder/,[12],[.24,.50,.22],6],[/^Trachea|cartilage of/i,[5],[.72,.82,.86],13],[/aorta/i,[7],[.78,.11,.09],6],[/./,[7],[.78,.11,.09],6,'aorta'],[/./,[8],[.16,.30,.70],6,'aorta'],[/^Pancreas/,[13],[.80,.62,.36],6]]; /* the last item: only in that scene, and drawn at full detail */
+const ASIDE={aorta:/^Stomach|^Colon/}; /* pressure moves these off the great vessels */
+function organs(s,key){ const A=typeof ANAT!=='undefined'&&ANAT[key]; if(s.org||!A||!A.u) return s.org||[]; s.org=[]; const[nx,ny,nz]=A.n,st0=Math.max(1,Math.ceil(Math.max(nx,ny,nz)/84)),mx0=Math.floor(nx/st0),my0=Math.floor(ny/st0),mz0=Math.floor(nz/st0),mesh=(V,a,b,c,g,o,iso,col,beat=0,mat=6)=>{ const m=nets(V,a,b,c,iso,(x,y,z)=>place(s,[o[0]+(x+.5)*g,o[1]+(y+.5)*g,o[2]+(z+.5)*g],key)); if(m.I.length){ const q=[0,0,0],n=m.P.length/3; for(let i=0;i<m.P.length;i++) q[i%3]+=m.P[i]/n; s.org.push({m:up(m),col,beat,mid:q,mat}); } };
+ for(const[re,ks,col,mat,just]of ORG){ if(just&&just!==key) continue; const[st,mx,my,mz]=just?[1,nx,ny,nz]:[st0,mx0,my0,mz0],on=new Uint8Array(256); let any=0; A.names.forEach((n,i)=>{ if(ks.includes(n[1])&&re.test(n[0])&&!ASIDE[key]?.test(n[0])) any=on[i]=1; }); if(!any) continue; const V=new Float32Array(mx*my*mz); for(let z=0,o=0;z<mz;z++)for(let y=0;y<my;y++)for(let x=0;x<mx;x++,o++){ let t=0; for(let c=0;c<st;c++)for(let b=0;b<st;b++)for(let a=0;a<st;a++) t+=on[A.L[x*st+a+nx*(y*st+b+ny*(z*st+c))]]; V[o]=t/st**3; } mesh(V,mx,my,mz,A.g*st,A.o,.42,col,0,mat); }
  if(A.fd){ const f=A.field,[a,b,c]=f.n,M=a*b*c,o=f.o.map((v,i)=>v+[.5,-.5,-.45][i]),V=q=>{ const r=new Float32Array(M); for(let i=0;i<M;i++) r[i]=127-A.fd[q*M+i]; return r; }; mesh(V(6),a,b,c,f.g,o,0,[.60,.14,.13],.07,6); mesh(V(4),a,b,c,f.g,o,-5,[.78,.12,.10],0,6); mesh(V(5),a,b,c,f.g,o,-5,[.18,.32,.70],0,6); }
  return s.org; }
-/* 3D nerves, tendons and landmarks modelled in shaders.js so cutaway shows every key target and hazard */
+/* nerves, tendons and the ligament. NERVES and LIGAMENT come from scenes.js, the same as in the image; the other numbers repeat shaders.js */
 function extras(s,key){ if(s.ext) return s.ext; s.ext=[]; const addT=(pts,r,col,mat=15)=>{ const m=tube(pts.map(p=>place(s,p,key)),r,10); s.ext.push({m:up(m),col,mat}); };
  const addE=(c,r,col,mat=6)=>{ const m=sheet(19,11,(i,j)=>{ const u=i/18*2*Math.PI,w=j/10*Math.PI; return place(s,[c[0]+r[0]*S(w)*C(u),c[1]+r[1]*S(w)*S(u),c[2]+r[2]*C(w)],key); }); s.ext.push({m:up(m),col,mat}); };
- const nv=[.96,.76,.22], td=[.88,.87,.82];
+ const nv=[.96,.76,.22], td=[.88,.87,.82],addV=(v,lo,hi,col,mat=15)=>{ const a=Math.max(lo,v.t[0]),n=17,m=sheet(17,n,(i,j)=>place(s,vesselSurface(v,a+(Math.min(hi,v.t[1])-a)*j/(n-1),i*Math.PI/8),key)); s.ext.push({m:up(m),col,mat}); };
+ for(const v of NERVES[key]||[]) addV(v,-(s.reach||5),s.reach||5,nv);
  if(key==='ij'){ const ys=[-4.5,-2.2,0,2.2,4.5]; addT(ys.map(y=>[-.16,y,2.02]),.095,nv); for(let i=0;i<3;i++) addT(ys.map(y=>[2.35+.1*i+.05*y,y,1.75+.34*i]),.11,nv); addE([-1.75,-.6,1.95],[.72,2.4,.55],[.76,.35,.32],6); }
- else if(key==='subclav'){ const xs=[-5,-2.5,0,2.5,5]; for(let i=0;i<3;i++) addT(xs.map(x=>[x,1.3+i*.24+x*.16,2.4+i*.2]),.13,nv); }
- else if(key==='femoral'){ const ys=[-5,-2.5,0,2.5,5]; addT(ys.map(y=>[-1.55+.05*y,y,2.2]),.24,nv); addE([2.0,-.6,1.55],[.55,.7,.3],[.62,.58,.36],6); }
+ else if(key==='femoral'){ addV(LIGAMENT,-8,9,[.90,.90,.84],13); addE([2.15,-2.5,1.5],[.55,.7,.3],[.62,.58,.36],6); }
  else if(key==='radial'){ const ys=[-3,-1,1,3,5]; addT(ys.map(y=>[1.5,y,.55]),.12,nv); addT(ys.map(y=>[.66+.02*y,y,.34]),.14,td,13); }
  else if(key==='axillary'){ const ys=[-4,-2,0,2,4]; for(const[x,z,r]of[[-.42,1.22,.14],[.42,1.86,.13],[-.12,2.12,.16],[-1.55,1.93,.12]]) addT(ys.map(y=>[x,y,z]),r,nv); }
- else if(key==='piv'){ const ys=[-3.5,-1.5,.5,2.5,4.5]; addT(ys.map(y=>[-.14+.02*y,y,1.36]),.11,nv); addT(ys.map(y=>[.95,y,2.55]),.52,[.94,.89,.77],13); addT(ys.map(y=>[-1.15,y,2.75]),.55,[.94,.89,.77],13); }
- else if(key==='aorta'){ const ys=[-7,-4,-1,2,5,7]; addT(ys.map(y=>[.72-.04*y,y,9.6]),1.15,[.76,.11,.10],6); addT(ys.map(y=>[-1.62+.03*y,y,9.85]),.95,[.16,.30,.70],6); addT(ys.map(y=>[0,y,12.5+.11*y]),1.85,[.94,.89,.77],13); }
  return s.ext; }
 /* ---------- grips: what the pointer can take hold of ---------- */
 let HD=null;
@@ -325,7 +324,7 @@ function back(s,x,y,key){ const n=normal(s,x,y,s.small?.5:1.1),z=SCENES[key].ski
 /* landmarks shown in each scene with the gown off, and the plain name of the site */
 const NEAR={ij:['windpipe','scm','clavR','notch','jaw'],subclav:['clavR','notch'],femoral:['asisR','tubR','groinR'],radial:['styloid'],axillary:['nippleR','clavR'],piv:['elbow'],aorta:['xiphoid','navel','marginR','marginL'],lung:['clavR','notch','nippleR','xiphoid','marginR'],heart:['clavL','notch','nippleL','xiphoid','marginL'],ruq:['nippleR','marginR','rib10R','asisR'],luq:['nippleL','marginL','rib10L','asisL'],pelvis:['navel','pubis','asisR','asisL']},FAR=['notch','clavR','nippleR','xiphoid','marginR','navel','asisR','pubis','groinR','elbow','styloid'];
 const SITE={ij:'Right side of the neck',subclav:'Below the right collarbone',femoral:'Right groin',radial:'Right wrist',axillary:'Right inner upper arm',piv:'Right forearm',aorta:'Upper abdomen',lung:'Right front of the chest',heart:'Front of the chest',ruq:'Right flank',luq:'Left flank',pelvis:'Lower abdomen'};
-const MARKED=/^(Clavicle|Sternum|Windpipe|Groin crease|Navel|Pubic bone|Xiphoid)/; /* hand-placed names that the mapped landmarks replace */
+const MARKED=/^(Clavicle|Sternum|Windpipe|Inguinal ligament|Navel|Pubic bone|Xiphoid)/; /* hand-placed names that the mapped landmarks replace */
 /* a landmark in the scene, moved with the arm when the arm is held out */
 function markAt(s,m){ let p=m.p.slice(),n=m.n; if(['styloid','elbow'].includes(m.id)&&(s.side||s.arm)){ const A=s.arm||[138,0]; p=swingArm(p,A); n=swingArm(n,A,0); } return{t:m.name,p:add(toS(s,p),dirS(s,n),.1),n:dirS(s,n)}; }
 function landmarks(c,s,sim,proj,placed,w,h,d,foot,on,corner){ const key=s.key,face=m=>{ const v=V3.sub(eye,m.p); return V3.dot(v,m.n)>.12*Math.hypot(...v); },dot=(q,r=2.8)=>{ c.beginPath(); c.arc(q[0],q[1],r*d,0,7); c.fillStyle='#e0f5ff'; c.fill(); c.lineWidth=1.6*d; c.strokeStyle='#0b1c26'; c.stroke(); },say=(t,x,y)=>{ c.lineWidth=3.5*d; c.strokeStyle='#0b1c26cc'; c.strokeText(t,x,y); c.fillStyle='#e0f5ff'; c.fillText(t,x,y); };
@@ -390,7 +389,7 @@ return{
     }
   }
   c.font=`600 ${12.5*d}px Barlow,sans-serif`; c.textAlign='center'; c.lineJoin='round';
-  const placed=MAP.grips&&HD&&!wv?[HD.tq,HD.pw,HD.T,HD.n?.at,HD.n?.aim,HD.n?.slide].filter(Boolean).map(q=>[q[0],q[1]+4*d,9*d]):[]; const bareNow=!gown&&!!s.f,corner=MAP.corner?.()||[0,0]; const marks=()=>s.f&&landmarks(c,s,sim,proj,placed,w,h,d,foot,bareNow&&MAP.landmarks?.()!==false,corner); if(!wv) marks(); if(!wv) for(const[x,y,t]of MAP.labels[key]){ if(bareNow&&MARKED.test(t)) continue; const q=proj([x,y,at(s,s.H,x,y)+.1]),m=c.measureText(t).width/2+6; const Y0=clamp(q[1],18*d,h-(8+foot)*d),X=clamp(q[0],m+(Y0<corner[1]*d?corner[0]*d:0),w-m),hitL=y=>placed.some(b=>Math.abs(b[0]-X)<b[2]+m&&Math.abs(b[1]-y)<15*d); const id=key+t,L=LB[id]||(LB[id]={o:null,s:0}); if(L.o==null||!hold){ for(const o of[...(L.o==null?[]:[L.o]),0,-1,1,-1.6,1.6,-2.2,2.2]) if(!hitL(Y0+o*15.5*d)&&Y0+o*15.5*d>14*d&&Y0+o*15.5*d<h-(4+foot)*d){ if(L.o==null) L.s=o; L.o=o; break; } L.o??=0; L.s=calm?L.o:L.s+(L.o-L.s)*.2; } const Y=Y0+L.s*15.5*d; placed.push([X,Y,m]); c.lineWidth=3.5*d; c.strokeStyle='#0b1c26cc'; c.strokeText(t,X,Y); c.fillStyle='#fff'; c.fillText(t,X,Y); }
+  const placed=MAP.grips&&HD&&!wv?[HD.tq,HD.pw,HD.T,HD.n?.at,HD.n?.aim,HD.n?.slide].filter(Boolean).map(q=>[q[0],q[1]+4*d,9*d]):[]; const bareNow=!gown&&!!s.f,corner=MAP.corner?.()||[0,0]; const marks=()=>s.f&&landmarks(c,s,sim,proj,placed,w,h,d,foot,bareNow&&MAP.landmarks?.()!==false,corner); if(!wv) marks(); if(!wv) for(const[x,y,t]of MAP.labels[key]){ if(bareNow&&MARKED.test(t)) continue; const q=proj([x,y,at(s,s.H,x,y)+.1]),m=c.measureText(t).width/2+6; const Y0=clamp(q[1],18*d,h-(8+foot)*d),X=clamp(q[0],m+(Y0<corner[1]*d?corner[0]*d:0),w-m),hitL=y=>placed.some(b=>Math.abs(b[0]-X)<b[2]+m&&Math.abs(b[1]-y)<15*d); const id=key+t,L=LB[id]||(LB[id]={o:null,s:0}); if(L.o==null||!hold){ for(const o of[...(L.o==null?[]:[L.o]),0,-1,1,-1.6,1.6,-2.2,2.2,-2.8,2.8,-3.5,3.5]) if(!hitL(Y0+o*15.5*d)&&Y0+o*15.5*d>14*d&&Y0+o*15.5*d<h-(4+foot)*d){ if(L.o==null) L.s=o; L.o=o; break; } L.o??=0; L.s=calm?L.o:L.s+(L.o-L.s)*.2; } const Y=Y0+L.s*15.5*d; placed.push([X,Y,m]); c.lineWidth=3.5*d; c.strokeStyle='#0b1c26cc'; c.strokeText(t,X,Y); c.fillStyle='#fff'; c.fillText(t,X,Y); }
   if(wv) marks();
   MAP.hm=SCENES[key].marker==='right'?-1:1; MAP.hr=1; MAP.s=1; if(MAP.grips&&!wv) grips(c,sim,d,proj); else HD=null;
   return true; }catch(e){ console.warn('3D view off:',e); dead=true; return false; } },
