@@ -4,7 +4,8 @@ const V3={add:(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub:(a,b)=>[a[0]-
 const RAD=Math.PI/180, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
 /* The nerves and ligament of scenes.js as shader code, so that the image and the Cutaway cannot drift apart. */
-const tubesGLSL=k=>{ const f=x=>Number(x).toFixed(4),at=v=>`tube(p,vec3(${v.a.map(f)}),vec3(${v.d.map(f)}),vec2(${v.b.map(f)}))`; return (NERVES[k]?'#define NERVES '+NERVES[k].map(v=>`{ vec3 q=${at(v)}; nerve(q.xy,vec2(${f(v.rx)},${f(v.rz)}),p,q.z); }`).join(' ')+'\n':'')+(k==='femoral'?`#define LIG ${at(LIGAMENT)}\n#define LIGR vec3(${f(LIGAMENT.rx)},${f(LIGAMENT.rz)},${f(LIGAMENT.t[1])})\n`:''); };
+const tubesGLSL=k=>{ const f=x=>Number(x).toFixed(4),at=v=>`tube(p,vec3(${v.a.map(f)}),vec3(${v.d.map(f)}),vec2(${v.b.map(f)}))`; return (NERVES[k]?'#define NERVES '+NERVES[k].map(v=>`{ vec3 q=${at(v)}; nerve(q.xy,vec2(${f(v.rx)},${f(v.rz)}),p,q.z); }`).join(' ')+'\n':'')+(k==='femoral'?`#define LIG ${at(LIGAMENT)}\n#define LIGR vec3(${f(LIGAMENT.rx)},${f(LIGAMENT.rz)},${f(LIGAMENT.t[1])})\n`:'')+(k==='ij'?`#define THYC vec3(${THYROID.c.map(f)})\n#define THYR vec3(${THYROID.r.map(f)})\n`:'')
+ +(k==='pelvis'?Object.entries(WOMB).map(([n,r])=>`#define W_${n.toUpperCase()} vec3(${r.map(f)})\n`).join('')+`#define SEMINAL ${100+ANAT.pelvis.names.findIndex(n=>n[0]==='Seminal vesicle')}.\n#define RECTUM ${100+ANAT.pelvis.names.findIndex(n=>n[0]==='Rectum')}.\n`:''); };
 class Engine{
   constructor(canvas){
     this.cv=canvas; const gl=this.gl=canvas.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});

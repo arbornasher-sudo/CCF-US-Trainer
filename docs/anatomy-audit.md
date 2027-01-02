@@ -1,6 +1,6 @@
 # Anatomy audit: Bedside ultrasound trainer
 
-**Status:** fixes 1 to 4 are done. Fixes 5 to 10 are open. The tables below describe the app as it was before any fix.
+**Status:** fixes 1 to 6 are done. Fixes 7 to 10 are open. The tables below describe the app as it was before any fix.
 **Not clinically reviewed.** No clinician has checked this audit or the anatomy. It compares the app with one mapped body and with published measurements. It does not validate either.
 
 ## What to fix, in suggested order
@@ -13,14 +13,14 @@ Ranked by how much each fault could mislead a learner, then by effort. Sizes: S 
 | **2** ✓ | **Forearm IV.** Build the site from the mapped body | The two veins are 1 cm apart and should be about 6. The artery has the wrong name for this level, and the cephalic vein is on the wrong side of it | L |
 | **3** ✓ | **Abdominal aorta.** Build the site from the mapped body, then add the aneurysm to it | The aorta never divides, although the lesson says to scan to the bifurcation. The superior mesenteric artery (SMA) never joins the aorta. The Cutaway vessels are kinked and ignore the aneurysm | L |
 | **4** ✓ | **Below the clavicle.** Put the vein behind pectoralis major | The vein is drawn inside the muscle, so the layers the needle crosses are wrong | M |
-| **5** | **Pelvis.** Draw the Cutaway bladder at the chosen volume. Show the uterus in the Cutaway. Remove the prostate from the female pelvis. Correct one in-app note | The Cutaway and the image disagree, and the female pelvis contains a prostate | M |
-| **6** | **Neck.** Bring the vein out of sternocleidomastoid, and put the nerve roots between the scalene muscles | The relations used to find the vein and avoid the plexus are wrong | M |
+| **5** ✓ | **Pelvis.** Draw the Cutaway bladder at the chosen volume. Show the uterus in the Cutaway. Remove the prostate from the female pelvis. Correct one in-app note | The Cutaway and the image disagree, and the female pelvis contains a prostate | M |
+| **6** ✓ | **Neck.** Bring the vein out of sternocleidomastoid, and put the nerve roots between the scalene muscles | The relations used to find the vein and avoid the plexus are wrong | M |
 | **7** | **Muscles in the Cutaway.** Sternocleidomastoid, scalenes, pectoralis major and minor, sartorius, adductor longus, iliopsoas | The Cutaway shows bones and vessels with no muscle between them. Do this after 1, 4 and 6, or it will show their faults | M |
 | **8** | **Vein behind the knee, for the DVT lesson** | Two-point compression includes the popliteal vein [35]. The lesson teaches two points in the groin. This is new content, not a correction | L |
 | **9** | **Arm and wrist.** Move one nerve out of biceps, and move the wrist cephalic vein toward the thumb side | Small position faults away from the target vessel | S |
 | **10** | **Surface and finish.** Muscle relief on the skin, lungs in the Cutaway, ragged jaw edge | Helps orientation. Nothing here is wrong in the ultrasound image | M |
 
-**Suggested next batch: 5 and 6.**
+**Suggested next batch: 7.** It had to wait for 1, 4 and 6, which are now done.
 
 ## Fixes 1 to 4, as built
 
@@ -33,7 +33,18 @@ Ranked by how much each fault could mislead a learner, then by effort. Sizes: S 
 | 3 Aorta | It divides at y −4.3, level with the navel. The mesenteric artery leaves it near y +5 and diverges toward the feet. Front wall 6.4 cm deep at the navel. Every aneurysm is as wide as its name says, in the image and in the Cutaway | [14, 30 to 33] |
 | 4 Below the clavicle | The vein lies behind both pectoral muscles. The cords follow the artery. The cephalic vein joins the axillary vein | [11, 12] |
 
-`tests/anatomy.js` checks these points. What is still a guess is listed in the app under Help and sources.
+## Fixes 5 and 6, as built
+
+![Before and after fixes 5 and 6](images/anatomy-fixes-5-6.jpg)
+
+| Fix | Now | Checked against |
+|---|---|---|
+| 5 Pelvis | The Cutaway draws the bladder at the patient's volume. The uterus has a body and a cervix, 7.3 cm long in all, and shows in both the image and the Cutaway. Free fluid collects behind it. The prostate and seminal vesicles are gone from the female pelvis. The in-app note is corrected | [34] |
+| 6 Neck | Sternocleidomastoid lies in front of the jugular vein. The three nerve roots lie between the anterior and middle scalenes, the nearest 1.5 cm deep. The vagus is 2.2 mm². The thyroid lobe is 5 cm long and 1.3 cm front to back in both views. The smeared subclavian artery is gone, and the subclavian vein now meets the jugular | [6, 7, 8] |
+
+Still different from the published figures: the nerve roots are deeper than the 0.9 ± 0.2 cm in [6].
+
+`tests/anatomy.js` checks these points for fixes 1 to 6. What is still a guess is listed in the app under Help and sources.
 
 ![Eight views that show the main faults](images/anatomy-audit.jpg)
 

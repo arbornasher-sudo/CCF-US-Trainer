@@ -437,7 +437,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b
   else if(b.id==='headTilt'){sim.head=!sim.head;toast(sim.head?(mod.scene==='femoral'?'Bed tilted head-up: femoral vein widens.':'Bed tilted 10° head-down: vein fills.'):'Bed flat.');refresh()}
   else if(b.id==='valsalva'){sim.ph.val=1;toast('Patient bears down (Valsalva): vein distends briefly.')}
   else if(b.id==='headTurn'){sim.headTurn=!sim.headTurn;toast(sim.headTurn?'Head turned far left: notice the vein sliding over the carotid.':'Head neutral.');refresh()}
-  else if(b.id==='femalePelvis'){sim.female=!sim.female;toast(sim.female?'Female pelvis: uterus behind the bladder, Pouch of Douglas posteriorly.':'Male pelvis.');refresh()}
+  else if(b.id==='femalePelvis'){sim.female=!sim.female;toast(sim.female?'Female pelvis. The uterus lies behind and above the bladder. Free fluid collects behind it.':'Male pelvis.');refresh()}
   else if(d.blog){ const v=sim.calCm(); if(!v){ toast('Use Measure to drag across the bladder first.',1); } else { sim.bCalc[d.blog]=v; patients(); toast(`Logged ${d.blog.toUpperCase()} = ${v.toFixed(1)} cm.`); } }
   else if(d.dvt!=null){ glide({...sim.sc.pose,x:.7,y:+d.dvt,rot:0},700); }
   else if(b.id==='runTour'){ $('info').close(); startTour(); toast('Grip tour started on the 3D probe panel.'); }

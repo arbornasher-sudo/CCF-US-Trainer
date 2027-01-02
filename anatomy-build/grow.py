@@ -21,6 +21,25 @@ def groin(vol,J,xx,yy,zz):
     vol[m]=np.where(u[m]+.35*(zz[m]-2.4)<-1.9,N.index('Iliacus'),N.index('Psoas major'))
     # bowel: behind the belly wall, and off the vessels
     b=cl[vol]==10;s=int(round(1.4/J['g']));o=vol.copy();vol[b]=0;mv=np.zeros_like(b);mv[s:]=b[:-s];old=np.zeros_like(vol);old[s:]=o[:-s];mv&=(vol==0)&(xx>1.7)&(zz>3.3);vol[mv]=old[mv]
+THYROID=((-1.75,-.6,1.95),(.72,2.5,.65)) # middle and half-sizes, as in app/scenes.js
+ROOTS=[((3.65,-2,z),(.09,1,-.12),(-.04,0)) for z in(1.5,1.9,2.3)] # the nerve roots between the scalenes, as NERVES.ij in app/scenes.js
+def over(X,Y,a,d,r,rz,gap): # how deep a muscle in front of this vessel may reach in each column
+    z=np.zeros_like(X)+a[2]
+    for _ in range(3): t,s,e=near(a,d,(0,0),X,Y,z);z=z-e
+    return z-rz-gap+.4*np.maximum(abs(s)-.8*r,0)
+def lay(vol,g,ids,lim,thin,keep): # thin a flat muscle and bring it in front of the surface lim, no nearer the skin than keep. Returns its new front and back.
+    m=np.isin(vol,ids);hit=m.any(0);t=np.where(hit,m.argmax(0)*g,0.);b=np.where(hit,(m.shape[0]-m[::-1].argmax(0))*g,0.);w=np.maximum(nd.gaussian_filter(hit.astype(float),2),1e-3);t=np.where(hit,nd.gaussian_filter(t,2)/w,99.);b=np.where(hit,nd.gaussian_filter(b,2)/w,-1.)
+    nb=np.minimum(b,lim);nt=np.maximum(np.minimum(t,nb-np.minimum(b-t,thin)),keep);vol[m]=0;on=hit[None]&(ZZ>nt[None])&(ZZ<nb[None]);vol[on]=ids[0];return np.where(hit,nt,99.),np.where(hit,nb,-1.)
+def neck(vol,J,xx,yy,zz,ves):
+    global ZZ
+    ZZ=zz;N=[n[0] for n in J['names']];g=J['g'];X,Y=xx[0],yy[0];i=lambda n:N.index(n)
+    vein=over(X,Y,ves[0][0],ves[0][1],.76,.48,.1);art=over(X,Y,ves[1][0],ves[1][1],.34,.34,.1);c,r=THYROID
+    smooth=lambda a:np.minimum(a,nd.gaussian_filter(np.minimum(a,3.),5))
+    q=1-((X-c[0])/r[0])**2-((Y-c[1])/r[1])**2;gland=np.where(q>0,c[2]-r[2]*np.sqrt(np.maximum(q,0))-.06,99.)
+    deep=smooth(np.minimum(np.minimum(art,gland),vein));top,_=lay(vol,g,[i('Sternothyroid')],deep,.22,.8);top,_=lay(vol,g,[i('Sternohyoid')],np.minimum(deep,top-.04),.22,.6)
+    scm=vol==i('Sternocleidomastoid');lim=smooth(np.minimum(np.minimum(vein,art),top-.04));_,back=lay(vol,g,[i('Sternocleidomastoid')],lim,1.6,.5)
+    o=vol==i('Omohyoid');vol[o&(zz>np.minimum(vein,art)[None])&(abs(xx-.1)<1.4)]=0
+    return np.minimum(vein,art),back
 def chest(vol,J,xx,yy,zz,ves):
     N=[n[0] for n in J['names']];g=J['g'];X,Y=xx[0],yy[0]
     big=[i for i,n in enumerate(N) if 'pectoralis major' in n.lower()];small=[i for i,n in enumerate(N) if n.lower()=='pectoralis minor'];print('pectoralis',[N[i] for i in big+small])
@@ -47,6 +66,7 @@ for k,(ves,cap,ax,sh) in V.items():
     zz,yy,xx=np.meshgrid((np.arange(nz)+.5)*g,o[1]+(np.arange(ny)+.5)*g,o[0]+(np.arange(nx)+.5)*g,indexing='ij')
     if k=='femoral': groin(vol,J,xx,yy,zz)
     if k=='subclav': front=chest(vol,J,xx,yy,zz,ves)
+    if k=='ij': sheath,back=neck(vol,J,xx,yy,zz,ves)
     K=cl[vol]
     thin=[i for i,n in enumerate(J['names']) if re.search('platysma|external oblique|linea|membrane|fascia',n[0],re.I)]
     M=(K==1)&~np.isin(vol,thin)
@@ -63,9 +83,14 @@ for k,(ves,cap,ax,sh) in V.items():
         for a,dr in CORDS: t,s,e=near(a,dr,(0,.015),xx,yy,zz);c|=s*s+e*e<.2**2
         keep|=c;vol[c&(cl[vol]==1)]=0
     if k=='ij':
-        for c in(-1.75,-3.9): keep|=((xx-c)/.72)**2+((yy+.6)*.42/1.2)**2+((zz-1.95)/.55)**2<1.1
-    G=(vol==0)&(d<cap)&(zz>T[None]+.05)&~keep
-    lab=vol[tuple(ix)]
+        for c in(THYROID[0][0],-3.9): keep|=((xx-c)/THYROID[1][0])**2+((yy-THYROID[0][1])/THYROID[1][1])**2+((zz-THYROID[0][2])/THYROID[1][2])**2<1.1
+        t,s,e=near(*ves[1][:2],(0,0),xx,yy,zz);vol[(s*s+e*e<.43**2)&(cl[vol]==1)]=0 # no muscle on the carotid
+        for a,dr,b in ROOTS: t,s,e=near(a,dr,b,xx,yy,zz);c=s*s+e*e<.19**2;keep|=c;vol[c&(cl[vol]==1)]=0
+    lab=vol[tuple(ix)];far=cap
+    if k=='ij': # flat muscles stay flat, sternocleidomastoid keeps its back wall, and nothing in front of the vessels closes round them
+        N=[n[0] for n in J['names']];far=np.array([.12 if re.search('sternohyoid|sternothyroid|thyrohyoid|omohyoid|arytenoid|cricothyroid|aryepi|genio|mylohyoid|hyoglossus',n,re.I) else .45 if 'Scalenus' in n or 'longus' in n.lower() else .25 if n=='Sternocleidomastoid' else cap for n in N])[lab]
+        keep|=(lab==N.index('Sternocleidomastoid'))&(zz>back[None]+.06);keep|=np.isin(lab,[N.index(n) for n in('Sternocleidomastoid','Sternohyoid','Sternothyroid','Omohyoid')])&(zz>sheath[None])
+    G=(vol==0)&(d<far)&(zz>T[None]+.05)&~keep
     if k=='femoral': # psoas stays lateral to the vein: give that space to the next muscle, if one is close
         N=[n[0] for n in J['names']];ps=[N.index('Psoas major'),N.index('Iliacus')];d2,i2=nd.distance_transform_edt(~(M&~np.isin(vol,ps)),return_indices=True);far=np.isin(lab,ps)&(xx-.05*yy>.45+.3*np.maximum(yy,0)-.18*(zz-3.9)**2);lab=np.where(far,np.where(d2*g<cap,vol[tuple(i2)],0),lab)
     vol[G]=lab[G]

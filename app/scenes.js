@@ -5,9 +5,12 @@ const flat=()=>0;
 /* Nerves and the groin ligament are not in the mapped data. They are tubes like the vessels, defined once here: engine.js writes them into the image shader and patient.js draws them in the Cutaway. */
 const tube1=(name,a,d,r,o)=>({...ves(name,1,a,d,r,o),rx:r[0],rz:r[1]});
 const NERVES={
+ ij:[...[1.5,1.9,2.3].map((z,i)=>tube1(['Upper','Middle','Lower'][i]+' nerve root',[3.65,-2,z],[.09,1,-.12],[.13,.13],{b:[-.04,0]})),tube1('Vagus nerve',[-.2,0,2.12],[0,1,0],[.095,.075])],
  subclav:[['Lateral cord',1.07,2.3],['Posterior cord',1.23,2.62],['Medial cord',1.05,2.88]].map(([n,y,z])=>tube1(n,[0,y,z],[.94,.3,0],[.15,.13],{b:[0,.015]})),
  femoral:[tube1('Femoral nerve',[-1.55,0,2.2],[.05,1,0],[.42,.16])],
  piv:[tube1('Median nerve',[-.1,0,2.22],[-.05,1,.145],[.17,.11])]};
+/* the right thyroid lobe: its middle and half-sizes */
+const THYROID={c:[-1.75,-.6,1.95],r:[.72,2.5,.65]};
 /* from the hip point (ASIS) to the pubic tubercle, both read off the mapped bone */
 const LIGAMENT=tube1('Inguinal ligament',[0,.655,1.5],[1,-.885,.025],[.35,.09],{t:[-12.9,3.07]});
 /* Pressure moves tissue toward the probe by up to c cm, mostly in the first L cm. warp is the size of the natural unevenness of layers. */
@@ -111,6 +114,14 @@ const aortaTubes=a=>SCENES.aorta.vessels.map((v,i)=>{ const e=a.r-1; return e<.0
 /* Bladder volume patients. */
 /* The drawn bladder is an ellipsoid that holds ml. It keeps its base behind the pubic bone and its front against the abdominal wall, so it rises out of the pelvis as it fills. c is the centre, r the half-axes, in cm; k scales the shape in shaders.js */
 function bladderShape(ml){ const k=Math.cbrt(ml/(4/3*Math.PI*3.4*3.1*2.5)); return {k,c:[0,-3.9+3.1*k,3.6+2.5*k],r:[3.4*k,3.1*k,2.5*k]}; }
+/* The uterus for one drawn bladder b. It leans over the back and top of the bladder, and a very full bladder pushes it back against the rectum. WOMB holds the half-width, half-length and half-thickness of the body and of the cervix. Each part is [middle y, middle z, long axis y, long axis z] in the midline. pod is the low space behind it where free fluid collects. engine.js writes WOMB into the image shader, and the Cutaway uses wombDist(). */
+const WOMB={body:[2,2.45,1.6],neck:[1.25,1.7,1.1],pod:[2.4,1.9,1.25]};
+function wombShape(b){ const [,cy,cz]=b.c,[,ry,rz]=b.r,at=(f,off)=>{ const s=Math.sin(f),c=Math.cos(f),l=Math.hypot(s/ry,c/rz),n=[s/ry/l,c/rz/l]; return [cy+ry*s+n[0]*off,cz+rz*c+n[1]*off,n[1],-n[0]]; };
+ const along=s=>{ let f=-.5-.8*Math.max(b.k-1.35,0),q=at(f,1.6); for(let d=0;d<s;){ f+=.01; const p=at(f,1.6); d+=Math.hypot(p[0]-q[0],p[1]-q[1]); q=p; } return f; };
+ return {body:at(along(4.85),.3+WOMB.body[2]),neck:at(along(1.7),.3+WOMB.neck[2]),pod:at(along(2.6),.3+2*WOMB.neck[2]+.5)}; }
+/* the same tests as in GLSL.scene.pelvis: inside is negative. w comes from wombShape(). */
+const ellDist=(p,f,r)=>{ const y=p[1]-f[0],z=p[2]-f[1],q=[p[0],y*f[2]+z*f[3],-y*f[3]+z*f[2]],a=Math.hypot(...q.map((v,i)=>v/r[i])),b=Math.hypot(...q.map((v,i)=>v/r[i]**2)); return a<1e-4?-Math.min(...r):a*(a-1)/b; };
+const wombDist=(w,p)=>{ const a=ellDist(p,w.body,WOMB.body),b=ellDist(p,w.neck,WOMB.neck),h=Math.max(.9-Math.abs(a-b),0)/.9; return Math.min(a,b)-h*h*.225; };
 /* The probe pose for a pelvic view ('pelt' or 'pell') that puts the middle of this bladder in the image */
 function bladderView(view,ml){ const p={...FVIEWS[view].pose},c=bladderShape(ml).c; for(let i=0;i<8;i++){ const b=basisOf(p,SCENES.pelvis.skin),n=view==='pelt'?b.e:b.l; p.y+=V3.dot(V3.sub(c,b.o),n)/n[1]; } return p; }
 const BLADDERS={
@@ -163,7 +174,7 @@ class Phys{ constructor(){this.c=0;this.r=0;this.sn=0;this.val=0;this.flush=0;th
   const P=new Float32Array(32); P.set([k,R,th,4.1-(h.ef<.3?.5:1.3)*k,h.rv*(1-.16*rvk),(h.flat||0)*(1-.35*k),h.eff||0,mo,c>s0&&c<s1?1:0,mo>.2?Math.min(1,mo*1.1):0,4-(h.rvfn?.8:2.1)*k,Math.max(.05,ivcR),br,mo*70,vpk*q,(h.la||1)*(1+.07*k),h.eff?bump(c,e0-.04,e0+.32):0,h.r,Math.max(.25,ivcMax*1.15*(1-.3*h.col*br)),fRA,fRV,h.pleff||0]);
   this.now={ivcMax:ivcMax*2,vti:h.vti*lift,epss:1}; return P; }
  lung(l){ const b=this.breath(),P=new Float32Array(32); P.set([l.slide*(b-.5)*1.5+(l.pulse?.06*this.pulse():0),l.b,l.ptx<-90?-99:l.ptx+(b-.5)*1.4,l.eff,l.con,b*(l.slide?1:0),0,l.subq||0,l.plank||0]); return P; }
- fast(t,key,opts={}){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0,opts.bladder?.k||0,opts.female?1:0,opts.bladder?.c[1]||0,opts.bladder?.c[2]||0]); return P; }
+ fast(t,key,opts={}){ const b=key==='pelvis'?0:this.breath(),P=new Float32Array(32); /* the mapped bladder is a man's and fills the space in front of the rectum, so the female pelvis always has a drawn one, here 230 mL */ if(opts.female&&!opts.bladder) opts={...opts,bladder:bladderShape(230)}; this.womb=opts.female?wombShape(opts.bladder):null; P.set([(b-.5)*1.5,.05,-99,key==='ruq'?t.chest||0:0,0,b,0,0,0,t[key]||0,key==='ruq'?1:0,opts.bladder?.k||0,opts.female?1:0,opts.bladder?.c[1]||0,opts.bladder?.c[2]||0,...(this.womb?[...this.womb.body,...this.womb.neck,...this.womb.pod]:[])]); return P; }
  aorta(a){ const P=new Float32Array(32); P.set([0,0,0,this.breath(),a.gas??.75]); return P; }
  vessels(sc,press,big,key,opts={}){ const pu=this.pulse(),ap=this.artPulse(key!=='ij'&&key!=='phantom'),b=this.breath(),val=this.val>0?(.45+.55*sm(0,.12,1-this.val))*sm(0,.32,this.val):0;
   return sc.vessels.map((v,i)=>{ let[rx,rz]=v.r,vel=v.v,ax=v.a[0],ay=v.a[1],az=v.a[2];
@@ -173,4 +184,4 @@ class Phys{ constructor(){this.c=0;this.r=0;this.sn=0;this.val=0;this.flush=0;th
    return{...v,a:[ax,ay,unsquash(key,press,az)],i,rx,rz,v:vel,id:60+i}; }); }
 }
 const nameOf=(id,sm=window.__sim)=>id>=100?ANAT[sm.key]?.names[id-100]?.[0]||'':id>=60?sm.vs[id-60]?.name||'':NAMES[id]||'';
-const NAMES={1:'Skin',2:'Fat',3:'Muscle',4:'Fascia',5:'Bone surface',6:'Subcutaneous air',8:'Nerve',9:'Tendon',10:'Pleura and lung',11:'Thyroid',12:'Trachea',13:'Liver',14:'LV wall',15:'Left ventricle',16:'Right ventricle',17:'RV wall',18:'Left atrium',19:'Right atrium',20:'Aortic root',21:'Mitral valve',22:'Tricuspid valve',23:'Aortic valve',24:'Pericardial effusion',25:'Inferior vena cava',26:'Pleural effusion',27:'Consolidated or collapsed lung',28:'Diaphragm',29:'Kidney',30:'Fluid-filled cyst',31:'Stone',32:'Phantom gel',33:'Hepatic vessel',34:'Needle or wire',35:'Lymph node',36:'Papillary muscle',37:'Interventricular septum',38:'Descending aorta',39:'Thrombus',40:'Connective tissue',42:'Bowel or stomach gas',43:'Uterus',44:'Solid mass',45:'Wire target',46:'Clavicle',47:'Inguinal ligament',48:'Femoral head',49:'Fascia iliaca',50:'Humerus',51:'Rib',52:'Sternum',53:'Costal cartilage',54:'Pericardium',55:'Flexor carpi radialis tendon',56:'Pulmonary artery',57:'Pulmonary valve',58:'Free fluid'};
+const NAMES={1:'Skin',2:'Fat',3:'Muscle',4:'Fascia',5:'Bone surface',6:'Subcutaneous air',8:'Nerve',9:'Tendon',10:'Pleura and lung',11:'Thyroid',12:'Trachea',13:'Liver',14:'LV wall',15:'Left ventricle',16:'Right ventricle',17:'RV wall',18:'Left atrium',19:'Right atrium',20:'Aortic root',21:'Mitral valve',22:'Tricuspid valve',23:'Aortic valve',24:'Pericardial effusion',25:'Inferior vena cava',26:'Pleural effusion',27:'Consolidated or collapsed lung',28:'Diaphragm',29:'Kidney',30:'Fluid-filled cyst',31:'Stone',32:'Phantom gel',33:'Hepatic vessel',34:'Needle or wire',35:'Lymph node',36:'Papillary muscle',37:'Interventricular septum',38:'Descending aorta',39:'Thrombus',40:'Connective tissue',42:'Bowel or stomach gas',43:'Uterus',44:'Solid mass',45:'Wire target',46:'Clavicle',47:'Inguinal ligament',48:'Femoral head',49:'Fascia iliaca',50:'Humerus',51:'Rib',52:'Sternum',53:'Costal cartilage',54:'Pericardium',55:'Flexor carpi radialis tendon',56:'Pulmonary artery',57:'Pulmonary valve',58:'Free fluid',59:'Cervix'};

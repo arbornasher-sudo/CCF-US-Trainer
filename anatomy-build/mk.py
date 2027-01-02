@@ -49,7 +49,12 @@ allv={k:loc(load(k)[0],S) for p in PAIR for k in p[2]}
 H,z0,h=vox.field(S)
 def Hat(x,y): return nd.map_coordinates(H,[(np.asarray(y)+S['size'])/h,(np.asarray(x)+S['size'])/h],order=1,mode='nearest')
 s=np.arange(-7,7.01,.25);D=[];Q=[]
-for a,d,ks in PAIR:
+# Neck: one small shift, measured on the unshifted block between y -1 and 1, where its vein lies at (-.1, 1.5) and its artery at (-1, 1.8).
+# Fitted along the whole vein, as for the other sites, it would follow the vein into the chest and drag the neck muscles with it.
+FIX={'ij':[(-.52,0,-.2),(-.34,0,-.28)]}.get(key)
+if FIX:
+    for (a,d,ks),f in zip(PAIR,FIX): a=np.array(a);d=np.array(d)/np.linalg.norm(d);Q.append(a+np.outer((s-a[ax])/d[ax],d));D.append(np.array(f)+np.outer(np.clip((s-1.2)/1.8,0,1)**2*(3-2*np.clip((s-1.2)/1.8,0,1)),[0,0,1.4])) # the last part presses the collarbone forward, so that the vein passes behind it
+for a,d,ks in ([] if FIX else PAIR):
     a=np.array(a);d=np.array(d)/np.linalg.norm(d);P=a+np.outer((s-a[ax])/d[ax],d)
     v=np.concatenate([allv[k] for k in ks]);v[:,2]-=z0;M=[]
     # to scene space: depth below the skin (vertical approximation)
@@ -74,10 +79,20 @@ xm,ym,zm=xx+T[0],yy+T[1],zz+T[2]
 e=S['e'];hx,hy=xm[0]*0,0
 def Nn(x,y):
     n=np.stack([(Hat(x-e,y)-Hat(x+e,y))/(2*e),(Hat(x,y-e)-Hat(x,y+e))/(2*e),np.ones_like(x)],0);return n/np.linalg.norm(n,axis=0)
-n=Nn(xm,ym);PX=[xm-zm*n[0],ym-zm*n[1],Hat(xm,ym)-zm*n[2]]
-lo=[float(p.min())-g for p in PX];m=[int((p.max()+g-a)/g)+2 for p,a in zip(PX,lo)]
-IX=[np.clip(np.round((p-a)/g).astype(np.int32),0,k-1) for p,a,k in zip(PX,lo,m)]
-del n,PX,T,W
+def sample():
+    n=Nn(xm,ym);PX=[xm-zm*n[0],ym-zm*n[1],Hat(xm,ym)-zm*n[2]]
+    lo=[float(p.min())-g for p in PX];m=[int((p.max()+g-a)/g)+2 for p,a in zip(PX,lo)]
+    return lo,m,[np.clip(np.round((p-a)/g).astype(np.int32),0,k-1) for p,a,k in zip(PX,lo,m)]
+lo,m,IX=sample()
+if key=='ij':
+    # the probe presses the hollow above the collarbone flat: lift each column until the platysma lies just under the skin
+    F=np.zeros(vol.shape,bool)
+    for k,nm,L,v,f,w in info:
+        if nm.lower().endswith('platysma'): F|=fill(v,f,lo,m,g)[IX[2],IX[1],IX[0]]
+    hit=F.any(0);P=np.where(hit,F.argmax(0)*g,0.);P=P[tuple(nd.distance_transform_edt(~hit,return_distances=False,return_indices=True))]
+    lift=nd.gaussian_filter(np.clip(P-.45,0,2),.45/g)*np.clip((xx[0]-1.2)/1.2,0,1);print('lift',lift[::25,::25].round(1).tolist());zm=zm+lift[None]*np.clip(zz/.5,0,1)
+    lo,m,IX=sample()
+del T,W
 best=np.full(vol.shape,.42,np.float32);names=[('Connective tissue',0,[0,1,0])];occR=np.zeros(vol.shape,bool)
 info.sort(key=lambda r:{1:0,2:1}.get(r[5],2))
 seen={}

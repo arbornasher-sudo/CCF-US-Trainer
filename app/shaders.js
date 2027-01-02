@@ -130,10 +130,9 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=32.;vel=vec3(0);mat=p;hard
 GLSL.scene.ij = `
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),3.);
   fat(p); anatomy(p,bd); if(hard>0) return;
-  // thyroid, brachial plexus and vagus are not in the mapped data
-  float th=max(ell(vec3(p.x+1.75,(p.y+.6)*.42,z-1.95),vec3(.72,1.2,.55)),-aDist-(aKind==0?9.:0.)); if(th<0.&&(aKind==0||aKind==6)){ set(.46+.09*vn(p*5.),.5,11.); spec=0.; } if(aKind==0) spec+=.9*ln(th,.025)*bz;
-  if(aKind!=5&&aKind!=3) for(int i=0;i<3;i++){ vec2 c=vec2(2.35+.1*float(i),1.75+.34*float(i)); vec2 q=vec2(p.x,z)-c-vec2(.05,.0)*p.y; float d=length(q)-.13; if(d<.03) set(d>-.02?.75:.1,.5,8.); }
-  { vec2 q=vec2(p.x+.16,z-2.02); nerve(q,vec2(.11,.09),p,p.y); }
+  // thyroid, nerve roots and vagus are not in the mapped data: THYROID and NERVES.ij in scenes.js
+  float th=max(ell(vec3(p.xy,z)-THYC,THYR),-aDist-(aKind==0?9.:0.)); if(th<0.&&(aKind==0||aKind==6)){ set(.46+.09*vn(p*5.),.5,11.); spec=0.; } if(aKind==0) spec+=.9*ln(th,.025)*bz;
+  NERVES
   skinLayer(p,z);
   if(vessels(p,bd)) return;
   if(vesselWall<.09) amp+=.13*ln(vesselWall,.05)*bz;
@@ -241,9 +240,11 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
 }`;
 
 /* The FAST windows & pelvis. Both flanks and the pelvis share one shader. y is cranial and z runs into the body.
-   P: 0 slide 3 blood in chest 5 breathing 9 free fluid (0..1) 10 liver vessels 11 bladder scale (0 = as mapped) 12 female pelvis 13, 14 bladder centre, y and z */
+   P: 0 slide 3 blood in chest 5 breathing 9 free fluid (0..1) 10 liver vessels 11 bladder scale (0 = as mapped) 12 female pelvis 13, 14 bladder centre, y and z
+      15 to 18 body of the uterus, 19 to 22 cervix, 23 to 26 the space behind them: middle y, z and long axis y, z */
 GLSL.scene.ruq=GLSL.scene.luq=GLSL.scene.pelvis = `
 uniform highp sampler2D aP; uniform highp sampler3D aF; // aF: the amount of free fluid at which each spot turns to fluid
+vec3 along(vec3 p,int i){ vec2 q=p.yz-vec2(P[i],P[i+1]),u=vec2(P[i+2],P[i+3]); return vec3(p.x,dot(q,u),dot(q,vec2(-u.y,u.x))); } // across, along and through a part whose numbers start at P[i]
 void body(vec3 p,vec3 bd){
   if(P[11]>.05){
     // bladder lesson: size and place come from bladderShape() in scenes.js
@@ -253,20 +254,23 @@ void body(vec3 p,vec3 bd){
     if(bld<.22){ hard=0; set(.32+.1*vn(p*4.),.5,148.); mat=p; spec=.95*ln(bld,.06)*pow(abs(bd.z),2.); return; }
     anatomy(p,bd); if(aKind==12||aKind==14){ set(.14+.1*vn(p*3.),.52,40.); spec=0.; }
   } else { anatomy(p,bd); }
-  // Optional female pelvis anatomy: anteverted uterus behind the bladder + Pouch of Douglas free fluid
-  if(P[12]>.5&&hard!=1&&aKind!=12&&aKind!=14){
-    vec3 uc=P[11]>.05?vec3(0.,P[13]+1.6,P[14]+2.5*P[11]+.8):vec3(0.,-.2,8.8), uq=p-uc; // a fuller bladder pushes it up and back
-    float ut=ell(vec3(uq.x,uq.y*.78-uq.z*.35,uq.z*.92+uq.y*.32),vec3(2.1,2.6,1.45));
+#ifdef W_BODY
+  // female pelvis: shapes and places come from wombShape() in scenes.js
+  if(P[12]>.5&&hard!=1){
+    if(aKind==13||tid==SEMINAL){ hard=0; set(.14+.1*vn(p*3.),.52,40.); spec=0.; }
+    vec3 b=along(p,15),n=along(p,19); float db=ell(b,W_BODY),dn=ell(n,W_NECK),h=max(.9-abs(db-dn),0.)/.9,ut=min(db,dn)-h*h*.225;
     if(ut<0.){
-      hard=0; float m=vn(p*3.5); set(.19+.09*m,.52,43.); mat=p; vel=vec3(0);
-      float endo=ln(uq.z*.92+uq.y*.32,.11)*smoothstep(1.9,.4,abs(uq.y))*smoothstep(1.1,.2,abs(uq.x));
-      spec=.75*ln(ut,.05)*pow(abs(bd.z),2.)+1.45*endo; return;
+      hard=0; float m=vn(p*3.5); set(.19+.09*m,.52,db<dn?43.:59.); mat=p; vel=vec3(0);
+      float endo=ln(b.z,.11)*smoothstep(1.7,1.1,abs(b.y))*smoothstep(1.1,.2,abs(b.x)),canal=ln(n.z,.05)*smoothstep(1.4,1.,abs(n.y))*smoothstep(.5,.2,abs(n.x));
+      spec=.75*ln(ut,.05)*pow(abs(bd.z),2.)+1.45*endo+.5*canal; return;
     }
-    if(P[9]>.05){
-      float pod=ell(p-vec3(0.,-1.5,10.5),vec3(2.4,1.9,1.25*min(P[9],1.2)));
-      if(pod<0.){ hard=0; set(.004,.1,58.); mat=p; vel=vec3(0); spec=.85*ln(pod,.06); return; }
+    if(P[9]>.05&&tid!=RECTUM){
+      float pod=ell(along(p,23),W_POD*vec3(1.,1.,min(P[9],1.2)));
+      if(pod<0.){ hard=0; set(.004,.1,58.); mat=p; vel=vec3(0); spec=.85*ln(pod,.06); }
     }
+    return;
   }
+#endif
   if(P[9]<=0.||hard==1||aKind==12||aKind>13&&aKind<18) return; float e=P[9]-texture(aF,(p-aO)/aS).x*1.6; if(e<-.05) return;
   if(e>0.){ hard=0; set(.004,.1,58.); mat=p; vel=vec3(0); spec=.9*ln(e,.05); } else if(hard==0) spec+=.9*ln(e,.05); }
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0;
@@ -531,7 +535,7 @@ vec3 pal(float i,float kind){
   if(i==24.||i==26.||i==30.||i==58.||kind==12.) return vec3(.20,.94,.88);
   if(kind==4.||i==5.||i==34.) return vec3(1.,.94,.76);
   if(i==6.||i==8.||i==36.||i==39.||i==55.||i==28.||i==10.||(i>=21.&&i<=23.)) return vec3(1.,.80,.26);
-  if(i==43.||(kind>=15.&&kind<=17.)) return vec3(.82,.54,1.);
+  if(i==43.||i==59.||(kind>=15.&&kind<=17.)) return vec3(.82,.54,1.);
   if(kind==13.) return vec3(.86,.48,.26);
   if(kind==1.) return vec3(.84,.46,.38);
   return vec3(.38,.82,.72);
