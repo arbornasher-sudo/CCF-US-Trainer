@@ -12,3 +12,7 @@ anatomy-build/vol_*.json
 anatomy-build/fast_*.json
 anatomy-build/aorta.json
 __pycache__/
+/public/
+/anatomy-build/public/
+/app/public/
+.vercel/

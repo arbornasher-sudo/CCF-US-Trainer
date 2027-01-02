@@ -160,4 +160,4 @@ More lung pathology; catheter and dilator steps; left-side subclavian; a mapped 
 
 ## Hosting
 
-The app is the contents of `app/` without `t.html`, as static files on any web host. The owner also has a private copy hosted on Claude; changes in this folder do not reach it.
+The app is the contents of `app/` without `t.html`, as static files on any web host. `vercel.json` and `.vercelignore` set this up on Vercel, which publishes `main`. Keep `framework` as `null`, or Vercel treats the Python scripts in `anatomy-build/` as the app and the build fails. The build command finds `app/` and copies its files to `public/`, so it works whatever Root Directory is set in Vercel. It does not copy subfolders: change it if `app/` ever gets one. The owner also has a private copy hosted on Claude; changes in this folder do not reach it.
