@@ -1,6 +1,6 @@
 # Anatomy audit: Bedside ultrasound trainer
 
-**Status:** fixes 1 to 7 and 9 are done. Fixes 8 and 10 are open. The tables below describe the app as it was before any fix.
+**Status:** fixes 1 to 7, 9 and 10 are done. Fix 8 is open. The tables below describe the app as it was before any fix.
 **Not clinically reviewed.** No clinician has checked this audit or the anatomy. It compares the app with one mapped body and with published measurements. It does not validate either.
 
 ## What to fix, in suggested order
@@ -18,9 +18,9 @@ Ranked by how much each fault could mislead a learner, then by effort. Sizes: S 
 | **7** ✓ | **Muscles in the Cutaway.** Sternocleidomastoid, scalenes, pectoralis major and minor, sartorius, adductor longus, iliopsoas | The Cutaway shows bones and vessels with no muscle between them. Do this after 1, 4 and 6, or it will show their faults | M |
 | **8** | **Vein behind the knee, for the DVT lesson** | Two-point compression includes the popliteal vein [35]. The lesson teaches two points in the groin. This is new content, not a correction | L |
 | **9** ✓ | **Arm and wrist.** Move one nerve out of biceps, and move the wrist cephalic vein toward the thumb side | Small position faults away from the target vessel | S |
-| **10** | **Surface and finish.** Muscle relief on the skin, lungs in the Cutaway, ragged jaw edge | Helps orientation. Nothing here is wrong in the ultrasound image | M |
+| **10** ✓ | **Surface and finish.** Muscle relief on the skin, lungs in the Cutaway, ragged jaw edge | Helps orientation. Nothing here is wrong in the ultrasound image | M |
 
-**Suggested next batch: 10.** It is about finish, not errors. Fix 8 is a new lesson step, so decide first whether you want it.
+**Only fix 8 is left.** It is a new lesson step, not a correction, so decide first whether you want it.
 
 ## Fixes 1 to 4, as built
 
@@ -72,7 +72,23 @@ The Cutaway now draws no vessel or nerve wider than its true size. Before, a vei
 
 Still different from the published figures: the musculocutaneous nerve lies deeper than the artery. Studies mostly find it further toward the front of the arm [39, 41]. Coracobrachialis is small at the level the tissue came from, which leaves no room for that.
 
-`tests/anatomy.js` checks these points for fixes 1 to 7 and 9. What is still a guess is listed in the app under Help and sources.
+## Fix 10, as built
+
+![Before and after fix 10](images/anatomy-fix-10.jpg)
+
+| Part | Now | Checked against |
+|---|---|---|
+| Muscle edges on the skin | With the gown off, sternocleidomastoid, pectoralis major and the front of deltoid show on the neck and chest. Their place and edges come from the thickness of the mapped muscle under each point of skin. How far they stand out, about 3 mm at most, is set by hand | The mapped muscles |
+| Lungs in the Cutaway | Drawn see-through in the neck, below the collarbone, and in the heart, lung and both flank views. They use the surfaces or labels that make the ultrasound image | In the neck, lung and flank views, the pleura in the image and in the Cutaway differ by about 2 mm at most |
+| Vena cava under the heart | The Cutaway now shows it, with one hepatic vein, faintly through the liver. It changes size with the patient and the breath | The image, in a normal and a dry patient |
+| Ragged edge at the jaw | Gone. It was the top of the neck spine, the hyoid and the jaw, cut off where the skin climbs over the jaw. The neck Cutaway now stops just before that, and every other site ends in a clean face | Pictures of each site |
+| Dark specks on the skin | Gone from the chin, shoulder and arm edges. A few faint marks remain in one crease under the chin, from tiny folds in the source skin | Pictures |
+
+The muscle edges change only light and shade. The probe and the needle still rest on the same smooth skin, and the ultrasound image is the same as before.
+
+The lungs in the Cutaway are drawn as after breathing out. They do not change with fluid, collapse or a pneumothorax.
+
+`tests/anatomy.js` checks these points for fixes 1 to 7, 9 and 10. What is still a guess is listed in the app under Help and sources.
 
 ![Eight views that show the main faults](images/anatomy-audit.jpg)
 

@@ -136,7 +136,7 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
   skinLayer(p,z);
   if(vessels(p,bd)) return;
   if(vesselWall<.09) amp+=.13*ln(vesselWall,.05)*bz;
-  if(z>3.2+.12*(p.x-1.)*(p.x-1.)&&p.y>3.6&&p.x>-1.2){ hard=2; tid=10.; }
+  if(APEXIN(p)){ hard=2; tid=10.; }
 }`;
 
 GLSL.scene.subclav = `
@@ -371,13 +371,13 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
   if(z<.16){ set(.25,.7,1.); spec=skinTex(z); return; }
   fat(p);
   if(z>2.){ // inferior vena cava, widening into the right atrium
-    float y=p.y+RESP*.9; vec2 g=p.xz-vec2(-1.62+.4*smoothstep(-10.,-18.,y),9.5+.25*RESP); float d=max(ell2(g,vec2(IVCz,IVCr)),y+3.3); if(d<0.){ blood(p,25.,vec3(0,1,0)*14.); return; }
+    float y=p.y+RESP*CAVARISE; vec2 g=p.xz-CAVAAT(y); float d=max(ell2(g,vec2(IVCz,IVCr)),y-CAVATOP); if(d<0.){ blood(p,25.,vec3(0,1,0)*14.); return; }
     float o; if(heart(p,bd,o)) return;
     float e=EFF*(1.+.35*clamp(-dot(p-(HC+SH),U)*.4,-1.,1.2)); if(EFF>0.&&o<e&&dot(p-(HC+SH),W)<6.){ set(.004,.1,24.); vel=vec3(0); mat=p; spec=1.5*ln(o,.05); return; }
     float pc=o-max(e,0.); if(pc<.16){ set(.3,.6,54.); spec=1.6*ln(pc-.07,.075)*(.48+.52*bz); mat=p; return; }
     // Left pleural effusion posterior to descending aorta (differentiates from anterior pericardial effusion in PLAX)
     if(P[21]>.05&&o>.2){ vec3 plq=p-vec3(3.1,-1.5,15.4); float pld=ell(plq,vec3(4.2,4.8,2.2*P[21])); if(pld<0.){ set(.004,.1,26.); vel=vec3(0); mat=p; spec=.9*ln(pld,.08); return; } }
-    vec3 hh=p-vec3(-1.7,-6.9,9.)+vec3(0,RESP*.9,0),hd=normalize(vec3(-.45,-.8,-.45)); float ht=dot(hh,hd),hv=max(length(hh-hd*ht)-(.24+.28*IVCr-.03*ht),max(-ht,ht-5.)),dd=min(d,hv); if(dd<0.){ blood(p,33.,vec3(0,1,0)*14.); return; } if(dd<.09&&y<-4.){ set(.6,.6,d<hv?25.:33.); spec=1.5*(.3+.7*bz); return; }
+    vec3 hh=p-HVO+vec3(0,RESP*CAVARISE,0),hd=HVD; float ht=dot(hh,hd),hv=max(length(hh-hd*ht)-(HVR.x+HVR.y*IVCr-HVR.z*ht),max(-ht,ht-HVR.w)),dd=min(d,hv); if(dd<0.){ blood(p,33.,vec3(0,1,0)*14.); return; } if(dd<.09&&y<-4.){ set(.6,.6,d<hv?25.:33.); spec=1.5*(.3+.7*bz); return; }
   }
   // chest wall stays put; the organs below the diaphragm move with breathing
   vec3 ps=p; ps.y+=RESP*.9*smoothstep(0.,.5,z-mix(1.9,4.1,smoothstep(-10.,-7.5,p.y+abs(p.x+.5)*.35)))*smoothstep(12.,10.,p.z);

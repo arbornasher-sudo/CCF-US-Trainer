@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuilds ../app/body.js, ../app/marks.js and ../app/anat*.js from the source meshes.
+# Rebuilds ../app/body.js, ../app/marks.js, ../app/relief.js and ../app/anat*.js from the source meshes.
 # Usage: ./build.sh            everything
 #        ./build.sh fast       one part: skin, needle, heart, lung, fast or aorta
 # Needs git, Node 20+, and Python 3 with requirements.txt installed.
@@ -14,7 +14,7 @@ if [ ! -d source ]; then
 fi
 [ -f skin.json ] || node ex.mjs
 [ -f parts/idx.json ] || node ex2.mjs
-if want skin || [ ! -f b.npz ]; then python3 prep.py; python3 marks.py; fi   # body.js, marks.js, and b.npz used by every later step
+if want skin || [ ! -f b.npz ]; then python3 prep.py; python3 marks.py; python3 relief.py; fi   # body.js, marks.js, relief.js, and b.npz used by every later step
 if want needle; then
   for k in ij subclav femoral radial axillary piv; do python3 mk.py $k > out/mk_$k.txt & done; wait
   for k in ij subclav femoral radial axillary piv; do cp vol_$k.npz base_$k.npz; done

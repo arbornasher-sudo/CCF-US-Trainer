@@ -34,6 +34,7 @@ Open a lesson directly with its id: `#basics #ij #subclavian #subclavianshort #f
 | `app/app.js` | Interface: lesson flow, pointer, touch and keyboard input, needle logic, quiz, test mode, progress |
 | `app/anat*.js`, `app/body.js` | **Generated data. Never edit by hand.** `anat` needle sites, `anat2` heart, `anat3` lung, `anat4` FAST windows, `anat5` aorta, `body` skin |
 | `app/marks.js` | **Generated too.** Skin landmarks over mapped bones, for the gown-off view |
+| `app/relief.js` | **Generated too.** How far the neck and chest muscles lift the skin. Used only to shade it |
 | `app/t.html` | Bare canvas used by `tests/tools/`. Not part of the product |
 | `anatomy-build/` | Scripts that regenerate the data files |
 | `tests/` | Browser checks |
@@ -51,6 +52,8 @@ Passes run in this order: `hit` (first bone or gas on each scan line), `shade` (
 - Vessels at the needle sites are mathematical tubes in `SCENES`, so the shader and the needle logic agree. **If you change vessel geometry in GLSL, change its match in `engine.js` too**, and the other way round. `anatomy.js` checks that they agree.
 - Nerves in the neck, below the collarbone, in the groin, arm, wrist and forearm, and the inguinal ligament, are tubes too: `NERVES` and `LIGAMENT` in `scenes.js`. The image, the Cutaway and the needle logic all read them from there. The neck lessons do not score touching a nerve. The thyroid lobe is `THYROID`, in the same place.
 - `MUSCLES` in `scenes.js` lists the muscles the Cutaway draws. Their shape comes from `ANAT`, the same as in the image. Keep those in front of a vessel faint, and never let a muscle's name cover a vessel.
+- The lungs in the Cutaway come from `lungIn()` in `scenes.js`, or from the scene's lung labels where it has them (`heart`, `subclav`). `lungIn()` reads the same pleura and diaphragm surfaces as the shader, through `wallAt()` in `engine.js`. `APEX` is the top of the lung in the neck. `CAVA` is the vena cava and hepatic vein in the heart scene. The shader gets both as defines, so change them in `scenes.js` only.
+- `finish()` in `patient.js` closes and smooths every mapped surface where the mapped box ends. `STOP` ends the neck before the jaw, where the steep skin stretches what lies under it.
 - Muscles in `grow.py` keep clear of the vessels, so its `V`, `BEND`, `CEPH`, `WCEPH`, `MEDIAN`, `MUSCULO`, `CORDS`, `ROOTS` and `THYROID` repeat the shapes in `scenes.js`. Change both, then rebuild.
 - An aneurysm is a bulge on the aorta tube: `aortaTubes()` in `scenes.js`, `swell()` in `engine.js` and `vG`, `vH` in the shader.
 - The heart uses distance fields that beat in the shader. Lung findings and free fluid are simulated, because the source anatomy has neither.
@@ -59,6 +62,7 @@ Passes run in this order: `hit` (first bone or gas on each scan line), `shade` (
 
 - `P3.gown` and the `whole` camera change only what `patient.js` draws. The probe, needle and scan must be the same with the gown on and off; `gown.js` checks this.
 - The probe rides on a height field, `s.H`. `bareSkin()` eases the body mesh onto that surface round the site, so the two never part. Keep both modes on the same `s.H`.
+- Muscle relief (`relief.js`, `relief()` in the patient shader) changes light and shade only. Never add it to `s.H` or to the mesh, or the probe would ride over it.
 - Every scene but the practice block has a frame `f` in `SC` that places it on the body. `toS()` and `toBody()` convert between the two.
 - The source skin has two layers. `prep.py` leaves the inner one out of `body.js`, because it pokes through wherever the app bends the skin.
 - The arms and the body are separate shells. `join()` makes their edges meet and `weld()` shares the shading there. `lift()` turns a point by where it is, not by which shell it is in, so the shoulder stays closed when the arm moves.
