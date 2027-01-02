@@ -10,15 +10,16 @@ const NERVES={
  femoral:[tube1('Femoral nerve',[-1.55,0,2.2],[.05,1,0],[.42,.16])],
  radial:[tube1('Median nerve',[1.55,0,.62],[0,1,0],[.21,.118])],
  axillary:[tube1('Median nerve',[-.42,0,1.22],[0,1,0],[.2,.14]),tube1('Ulnar nerve',[.42,0,1.86],[0,1,0],[.17,.13]),tube1('Radial nerve',[-.12,0,2.12],[0,1,0],[.27,.14]),tube1('Musculocutaneous nerve',[-.42,0,2.62],[.02,1,.04],[.17,.1],{b:[.009,0]})],
- piv:[tube1('Median nerve',[-.1,0,2.22],[-.05,1,.145],[.17,.11])]};
+ piv:[tube1('Median nerve',[-.1,0,2.22],[-.05,1,.145],[.17,.11])],
+ knee:[tube1('Tibial nerve',[.05,-1,1.98],[0,1,-.06],[.36,.2],{b:[0,.012]})]};
 /* muscles the Cutaway draws, deepest first: name for the learner, mapped parts, how solid (0 to 1; low where the muscle covers the vessels). Their shape comes from ANAT, the same as in the image */
-const MUSCLES={ij:[['Scalenes',/^Scalenus/,.7],['Sternocleidomastoid',/^Sternocleidomastoid/,.3]],subclav:[['Pectoralis minor',/^Pectoralis minor/,.4],['Pectoralis major',/pectoralis major/,.25]],femoral:[['Iliopsoas',/^(Iliacus|Psoas major)/,.8],['Adductor longus',/^Adductor longus/,.6],['Sartorius',/^Sartorius/,.5]]};
+const MUSCLES={ij:[['Scalenes',/^Scalenus/,.7],['Sternocleidomastoid',/^Sternocleidomastoid/,.3]],subclav:[['Pectoralis minor',/^Pectoralis minor/,.4],['Pectoralis major',/pectoralis major/,.25]],femoral:[['Iliopsoas',/^(Iliacus|Psoas major)/,.8],['Adductor longus',/^Adductor longus/,.6],['Sartorius',/^Sartorius/,.5]],knee:[['Gastrocnemius',/gastrocnemius$/,.3],['Semimembranosus',/^Semimembranosus/,.55],['Biceps femoris',/biceps femoris$/,.55,1]]};
 /* the right thyroid lobe: its middle and half-sizes */
 const THYROID={c:[-1.75,-.6,1.95],r:[.72,2.5,.65]};
 /* from the hip point (ASIS) to the pubic tubercle, both read off the mapped bone */
 const LIGAMENT=tube1('Inguinal ligament',[0,.655,1.5],[1,-.885,.025],[.35,.09],{t:[-12.9,3.07]});
 /* Pressure moves tissue toward the probe by up to c cm, mostly in the first L cm. warp is the size of the natural unevenness of layers. */
-const TISSUE={phantom:{warp:0,wl:1,c:.25,L:1.5,thick:.6},ij:{warp:.045,wl:1.3,c:.5,L:1.1},subclav:{warp:.04,wl:1.4,c:.35,L:1.2},femoral:{warp:.055,wl:1.5,c:.6,L:1.3},radial:{warp:.011,wl:.5,c:.09,L:.25,thick:.35},axillary:{warp:.05,wl:1.4,c:.55,L:1.2},piv:{warp:.018,wl:.7,c:.18,L:.45,thick:.55},aorta:{warp:.035,wl:1.8,c:.45,L:2.2},lung:{warp:.03,wl:1.6,c:.2,L:1.5},ruq:{warp:.03,wl:1.7,c:.2,L:1.5},luq:{warp:.03,wl:1.7,c:.2,L:1.5},pelvis:{warp:.03,wl:1.7,c:.5,L:2.2},heart:{warp:.045,wl:1.7,c:.25,L:1.5}};
+const TISSUE={phantom:{warp:0,wl:1,c:.25,L:1.5,thick:.6},ij:{warp:.045,wl:1.3,c:.5,L:1.1},subclav:{warp:.04,wl:1.4,c:.35,L:1.2},femoral:{warp:.055,wl:1.5,c:.6,L:1.3},radial:{warp:.011,wl:.5,c:.09,L:.25,thick:.35},axillary:{warp:.05,wl:1.4,c:.55,L:1.2},piv:{warp:.018,wl:.7,c:.18,L:.45,thick:.55},knee:{warp:.05,wl:1.4,c:.6,L:1.4},aorta:{warp:.035,wl:1.8,c:.45,L:2.2},lung:{warp:.03,wl:1.6,c:.2,L:1.5},ruq:{warp:.03,wl:1.7,c:.2,L:1.5},luq:{warp:.03,wl:1.7,c:.2,L:1.5},pelvis:{warp:.03,wl:1.7,c:.5,L:2.2},heart:{warp:.045,wl:1.7,c:.25,L:1.5}};
 /* body.fat adds that many cm of fat under the skin: a thin slice of the scene just below the skin is stretched to hold it. */
 const body={fat:0}, fatLayer=k=>k==='radial'?[body.fat,.08,.04]:k==='piv'?[body.fat,.1,.06]:[body.fat,.16,.1];
 const squash=(k,press,z)=>{ const t=TISSUE[k],[f,a,h]=fatLayer(k); z+=press*t.c*(1-Math.exp(-z/t.L)); return f<=0||z<a?z:z<a+h+f?a+(z-a)*h/(h+f):z-f; };
@@ -57,6 +58,12 @@ const SCENES={
   vessels:[ves('Cephalic vein',0,[-3.14,0,.66],[.213,.977,.015],[.18,.15],{b:[-.011,.003],target:1,comp:1.1,v:8}),ves('Basilic vein',0,[3.77,0,.3],[.119,.993,-.01],[.11,.11],{b:[-.013,.006],comp:1.1,v:9}),ves('Median antebrachial vein',0,[-.42,0,.58],[.381,.924,.021],[.12,.1],{b:[.059,-.013],t:[-5.2,5.6],comp:1.1,v:6}),
    ves('Radial artery',1,[-4.42,0,1.7],[-.276,-.961,.006],.15,{b:[-.064,.021],t:[-5.6,5.4],v:45}),ves('Radial vein',0,[-3.01,0,2.27],[.35,.932,.089],[.14,.11],{b:[.021,-.018],comp:1.05,v:7}),ves('Ulnar artery',1,[1.31,-1,1.95],[.077,-.969,-.237],.15,{b:[-.039,.026],t:[-6,5.2],v:45}),ves('Ulnar vein',0,[.9,0,1.72],[-.207,.975,.085],[.15,.12],{b:[-.015,-.02],comp:1.05,v:7})],
   solid:p=>solidAt('piv',p)},
+ /* back of the right knee, patient face down, seen from behind: x to the outer side, y toward the head. y=0 is 2 cm above the joint and the skin crease is near y=1. The probe starts turned round, so that its marker points to the patient's right, as in the groin. */
+ knee:{probe:'linear',half:1.9,depth:5,maxD:8,range:[-3.2,3.2,-6,4.5],pose:{x:.12,y:1,rot:180,tilt:0,rock:0},skin:flat,edges:['Medial','Lateral'],
+  vessels:[ves('Popliteal artery',1,[-.02,-1,3.35],[.11,-1,0],.28,{b:[0,.018],t:[-30,4.5],v:60}),ves('Popliteal vein',0,[.19,-1,2.62],[-.04,1,0],[.36,.33],{b:[0,.018],t:[-4.5,30],comp:1,target:1}),
+   ves('Small saphenous vein',0,[.62,0,1.2],[.13,1,.186],[.2,.17],{b:[0,.02],t:[-30,1.95],comp:1.05,v:6}),ves('Small saphenous vein',0,[.746,2.856,2.29],[-.59,1.8,1.32],[.2,.17],{b:[-.135,0],t:[-1.155,1.155],comp:1.05,v:6}),
+   ves('Tibioperoneal trunk',1,[.45,-5.4,3.68],[.05,-1,.1],.2,{t:[0,30],v:50}),ves('Anterior tibial artery',1,[.45,-5.4,3.72],[.45,-1,.9],.15,{t:[0,2.5],v:45}),ves('Tibioperoneal vein',0,[.36,-5.3,2.96],[.08,1,-.12],[.27,.23],{t:[-30,.2],comp:1}),ves('Anterior tibial vein',0,[.4,-5.3,3.02],[-.5,1,-.95],[.2,.17],{t:[-3,.1],comp:1})],
+  solid:p=>solidAt('knee',p)},
  /* outer radius of the normal aorta is 1.0 cm: lumen .91 and a wall of .09 */
  aorta:{probe:'curved',half:.56,rad:5,depth:13,maxD:22,range:[-6,6,-6,6],pose:{x:.2,y:-2,rot:0,tilt:0,rock:0},skin:(x,y)=>skinAt(ANAT.aorta.skin,x,y),edges:['Right','Left'],
   vessels:[ves('Abdominal aorta',1,[.66,0,8.13],[-.035,-.996,-.077],.91,{b:[-.001,.019],t:[-9.5,4.3],v:70}),ves('Inferior vena cava',0,[-1.07,0,8.92],[-.032,.999,.009],[.85,.75],{b:[-.001,.007],t:[-4.7,9.5],comp:.35,v:18}),ves('Superior mesenteric artery',1,[-.65,1,6.27],[-.131,-.965,-.226],.26,{b:[-.037,.07],t:[-4.1,3.3],v:50}),
@@ -139,12 +146,13 @@ const BLADDERS={
  low:{name:'Low volume (~90 mL)',ml:90,vignette:'62-year-old post-op patient who has not passed urine for 4 hours. Comfortable, non-tender.'},
  mod:{name:'Moderate volume (~270 mL)',ml:270,vignette:'70-year-old with mild suprapubic fullness after catheter removal 3 hours ago.'},
  full:{name:'Urinary retention (~620 mL)',ml:620,vignette:'78-year-old with painful suprapubic distension and inability to void for 9 hours.'}};
-/* DVT 2-point compression patients (on femoral anatomy). */
+/* DVT two-point compression patients: the groin, and behind the knee. clotAt names the vein that is filled. */
 const DVTS={
  normal:{name:'No clot (veins compress fully)',clotAt:null,vignette:'48-year-old with mild calf ache after a long flight. Minimal swelling, Wells score 1.'},
  cfv:{name:'Common femoral vein DVT',clotAt:'Common femoral vein',vignette:'63-year-old with unilateral whole-leg swelling and thigh tenderness 12 days after surgery.'},
  fv:{name:'Distal femoral vein DVT',clotAt:'Femoral vein',vignette:'57-year-old with swollen right calf and medial thigh ache. Groin looks reassuring — check distally.'},
- gsv:{name:'Saphenofemoral junction clot',clotAt:'Great saphenous vein',vignette:'52-year-old with a tender, firm cord along the upper inner thigh near the groin.'}};
+ gsv:{name:'Saphenofemoral junction clot',clotAt:'Great saphenous vein',vignette:'52-year-old with a tender, firm cord along the upper inner thigh near the groin.'},
+ pv:{name:'Popliteal vein DVT',clotAt:'Popliteal vein',vignette:'45-year-old with a swollen, tender calf 10 days into a below-knee plaster cast. The thigh looks normal.'}};
 /* Integrated RUSH / Shock capstone patients. */
 const SHOCKS={
  hypo:{name:'Hypovolaemic shock (bleeding)',hr:122,heart:'dry',lung:'normal',trauma:'liver',vignette:'58-year-old after a fall. BP 76/44, HR 122, cool skin, tender right abdomen.'},

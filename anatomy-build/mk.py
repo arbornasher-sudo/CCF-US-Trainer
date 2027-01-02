@@ -6,14 +6,17 @@ SC['axillary']=dict(ex=[0,-1,0],ey=[0,0,1],n=[-1,0,0],cx=2.5,cy=126.5,size=12,si
 def unit(v): return np.array(v,float)/np.linalg.norm(v)
 _y=unit([-2.5,-3.5,21]);_x=unit(np.cross(_y,[0,1,0]));_n=np.cross(_x,_y);_t=15*R;_x,_n=_x*c(_t)-_n*s(_t),_n*c(_t)+_x*s(_t);_o=np.array([23,-2,104.])+_x*.45
 SC['piv']=dict(ex=_x.tolist(),ey=_y.tolist(),n=_n.tolist(),cx=float(_o@_x),cy=float(_o@_y),size=14,sig=3,e=.5,box=(-5,4.6,-5.4,6.4,4.4),vx=.05,floor=-6)
+# back of the right knee, seen from behind: the same frame as SC.knee in app/patient.js. y=0 is 2 cm above the joint
+SC['knee']=dict(ex=[1,0,0],ey=[0,0,1],n=[0,-1,0],cx=7.9,cy=47,size=24,sig=2.4,e=1.1,box=(-5.2,5.2,-7.6,6,8),vx=.07,floor=-12,lean=.35) # lean: the leg is round, so depth runs nearer to straight down than to square with the skin, or the columns would cross inside it
 S=SC[key]
 if S.get('part'): vox.field=lambda S:(np.zeros((193,193)),-15.0,2*S['size']/192)
-# our vessel centre lines: point, direction ; model parts that they replace
+# our vessel centre lines: point, direction ; model parts that they replace ; bend in depth, if any
 PAIR={'ij':[((.42,0,1.7),(.02,1,.03),['FJ3585','FJ3583']),((-.66,0,2.08),(-.03,-1,-.02),['FJ3564','FJ3417'])],
 'subclav':[((0,-.4,2.1),(.93,.33,-.04),['FJ2269','FJ3587']),((0,.55,2.5),(-.94,-.3,0),['FJ2268','FJ3579'])],
 'femoral':[((-.45,0,2.2),(-.03,-1,-.03),['FJ2143','FJ3567']),((.74,0,2.42),(0,1,.04),['FJ2144','FJ3568'])],
 'radial':[((0,0,.31),(-.02,-1,-.03),['FJ2294'])],
 'axillary':[((0,0,1.6),(-.03,-1,0),['FJ2271','FJ2268'])],
+'knee':[((-.02,-1,3.35),(-.11,1,0),['FJ2170'],.018),((.19,-1,2.62),(-.04,1,0),['FJ2171'],.018)],
 'piv':[]}[key] # the forearm vessels follow the mapped ones, so nothing is moved
 ax=0 if key=='subclav' else 1
 DROP={k for p in PAIR for k in p[2]}|{'FJ2270','FJ2144','FJ2145','FJ2135','FJ2272','FJ2296','FJ2271','FJ2341','FJ2277'}
@@ -23,9 +26,12 @@ if key=='femoral': DROP|={'FJ3614','FJ2178','FJ3615','FJ2203','FJ2195'}
 def cls(k,n,L,p):
     l=n.lower()
     if k in DROP: return 0
+    if key=='knee' and L in('arteries','veins'): return 0 # the main vessels are our own; the small branches round the joint are left out
     if k in('FJ2142',): return 0
     if re.search('penis|testic|deferent|urethra|prostate|vesic|gingiva|tooth|penile|dorsal vein|spongios|cavernos|mesentery|mesocolon|mesoappendix|taenia|thymus|bronchial tree|pulmon|segmental|lobar|atrium|palat|choroid|vomer|maxilla|epididym|testis',l): return 0
     if L=='skeleton':
+        if key=='knee' and re.search('fibularis|tibialis',l): return 1 # the source files these with the bones
+        if key=='knee' and 'iliotibial' in l: return 2
         if 'muscle' in l or re.search('subscapularis|levator scap',l): return 1
         if re.search('disk',l): return 11
         if re.search('cartilage',l): return 3
@@ -54,8 +60,9 @@ s=np.arange(-7,7.01,.25);D=[];Q=[]
 FIX={'ij':[(-.52,0,-.2),(-.34,0,-.28)]}.get(key)
 if FIX:
     for (a,d,ks),f in zip(PAIR,FIX): a=np.array(a);d=np.array(d)/np.linalg.norm(d);Q.append(a+np.outer((s-a[ax])/d[ax],d));D.append(np.array(f)+np.outer(np.clip((s-1.2)/1.8,0,1)**2*(3-2*np.clip((s-1.2)/1.8,0,1)),[0,0,1.4])) # the last part presses the collarbone forward, so that the vein passes behind it
-for a,d,ks in ([] if FIX else PAIR):
+for a,d,ks,*bz in ([] if FIX else PAIR):
     a=np.array(a);d=np.array(d)/np.linalg.norm(d);P=a+np.outer((s-a[ax])/d[ax],d)
+    if bz: P[:,2]+=bz[0]*((s-a[ax])/d[ax])**2
     v=np.concatenate([allv[k] for k in ks]);v[:,2]-=z0;M=[]
     # to scene space: depth below the skin (vertical approximation)
     v=np.stack([v[:,0],v[:,1],Hat(v[:,0],v[:,1])-v[:,2]],1)
@@ -78,7 +85,7 @@ if PAIR: T/=W
 xm,ym,zm=xx+T[0],yy+T[1],zz+T[2]
 e=S['e'];hx,hy=xm[0]*0,0
 def Nn(x,y):
-    n=np.stack([(Hat(x-e,y)-Hat(x+e,y))/(2*e),(Hat(x,y-e)-Hat(x,y+e))/(2*e),np.ones_like(x)],0);return n/np.linalg.norm(n,axis=0)
+    q=S.get('lean',1);n=np.stack([q*(Hat(x-e,y)-Hat(x+e,y))/(2*e),q*(Hat(x,y-e)-Hat(x,y+e))/(2*e),np.ones_like(x)],0);return n/np.linalg.norm(n,axis=0)
 def sample():
     n=Nn(xm,ym);PX=[xm-zm*n[0],ym-zm*n[1],Hat(xm,ym)-zm*n[2]]
     lo=[float(p.min())-g for p in PX];m=[int((p.max()+g-a)/g)+2 for p,a in zip(PX,lo)]

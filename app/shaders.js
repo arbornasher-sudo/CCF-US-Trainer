@@ -187,6 +187,15 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
   if(vessels(p,bd)) return;
 }`;
 
+/* Behind the right knee, patient face down. Muscles and bones are mapped. */
+GLSL.scene.knee = `
+void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),3.);
+  fat(p); anatomy(p,bd); if(hard>0) return;
+  NERVES
+  skinLayer(p,z);
+  if(vessels(p,bd)) return;
+}`;
+
 /* Abdominal aorta. x: patient left, y: toward the head, z: depth. Organs, spine and branches are mapped; the great vessels are the tubes in SCENES.aorta.
    P[3]: breath, P[4]: bowel gas amount */
 GLSL.scene.aorta = `

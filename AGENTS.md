@@ -8,7 +8,7 @@ A browser simulator that trains clinicians who are new to bedside ultrasound. Th
 
 The owner's goals, in their own words: "ultrarealistic", to "help with provider onboarding", "as realistic anatomically" as possible, and "the best in its class". They also asked for direct hands-on control of the probe and needle, no jitter while dragging, and steady improvement of graphics, animation and interface.
 
-Seventeen lessons: machine basics; internal jugular, subclavian (long and short axis) and femoral vein lines; radial, axillary and femoral arterial lines; peripheral IV; two-point DVT scan; cardiac views; fluid status; lung; FAST trauma exam; RUSH shock exam; bladder volume; abdominal aorta.
+Seventeen lessons: machine basics; internal jugular, subclavian (long and short axis) and femoral vein lines; radial, axillary and femoral arterial lines; peripheral IV; two-point DVT scan (groin and behind the knee); cardiac views; fluid status; lung; FAST trauma exam; RUSH shock exam; bladder volume; abdominal aorta.
 
 ## Run it
 
@@ -50,11 +50,11 @@ Passes run in this order: `hit` (first bone or gas on each scan line), `shade` (
 - A probe pose is `{x, y, rot, tilt, rock}` in degrees and centimetres. `basisOf()` turns it into axes.
 - `ANAT[scene]` holds one structure number per small cube, with `names: [structure, kind, fibre direction]`. Kinds: 0 connective, 1 muscle, 2 tendon, 3 cartilage, 4 bone, and so on; the full list is in the header of `anat.js` and the material code in `shaders.js`. Kinds 10 and 14 to 17 are bowel, bladder wall, kidney cortex, renal pyramid and renal sinus.
 - Vessels at the needle sites are mathematical tubes in `SCENES`, so the shader and the needle logic agree. **If you change vessel geometry in GLSL, change its match in `engine.js` too**, and the other way round. `anatomy.js` checks that they agree.
-- Nerves in the neck, below the collarbone, in the groin, arm, wrist and forearm, and the inguinal ligament, are tubes too: `NERVES` and `LIGAMENT` in `scenes.js`. The image, the Cutaway and the needle logic all read them from there. The neck lessons do not score touching a nerve. The thyroid lobe is `THYROID`, in the same place.
-- `MUSCLES` in `scenes.js` lists the muscles the Cutaway draws. Their shape comes from `ANAT`, the same as in the image. Keep those in front of a vessel faint, and never let a muscle's name cover a vessel.
+- Nerves in the neck, below the collarbone, in the groin, behind the knee, in the arm, wrist and forearm, and the inguinal ligament, are tubes too: `NERVES` and `LIGAMENT` in `scenes.js`. The image, the Cutaway and the needle logic all read them from there. The neck lessons do not score touching a nerve. The thyroid lobe is `THYROID`, in the same place.
+- `MUSCLES` in `scenes.js` lists the muscles the Cutaway draws. Their shape comes from `ANAT`, the same as in the image. Keep those in front of a vessel faint, and never let a muscle's name cover a vessel. An optional fourth value (1 or -1) makes the name run to one side of its point.
 - The lungs in the Cutaway come from `lungIn()` in `scenes.js`, or from the scene's lung labels where it has them (`heart`, `subclav`). `lungIn()` reads the same pleura and diaphragm surfaces as the shader, through `wallAt()` in `engine.js`. `APEX` is the top of the lung in the neck. `CAVA` is the vena cava and hepatic vein in the heart scene. The shader gets both as defines, so change them in `scenes.js` only.
 - `finish()` in `patient.js` closes and smooths every mapped surface where the mapped box ends. `STOP` ends the neck before the jaw, where the steep skin stretches what lies under it.
-- Muscles in `grow.py` keep clear of the vessels, so its `V`, `BEND`, `CEPH`, `WCEPH`, `MEDIAN`, `MUSCULO`, `CORDS`, `ROOTS` and `THYROID` repeat the shapes in `scenes.js`. Change both, then rebuild.
+- Muscles in `grow.py` keep clear of the vessels, so its `V`, `BEND`, `CEPH`, `WCEPH`, `MEDIAN`, `MUSCULO`, `CORDS`, `ROOTS`, `TIBIAL`, `SAPH` and `THYROID` repeat the shapes in `scenes.js`. Change both, then rebuild.
 - An aneurysm is a bulge on the aorta tube: `aortaTubes()` in `scenes.js`, `swell()` in `engine.js` and `vG`, `vH` in the shader.
 - The heart uses distance fields that beat in the shader. Lung findings and free fluid are simulated, because the source anatomy has neither.
 
@@ -63,6 +63,8 @@ Passes run in this order: `hit` (first bone or gas on each scan line), `shade` (
 - `P3.gown` and the `whole` camera change only what `patient.js` draws. The probe, needle and scan must be the same with the gown on and off; `gown.js` checks this.
 - The probe rides on a height field, `s.H`. `bareSkin()` eases the body mesh onto that surface round the site, so the two never part. Keep both modes on the same `s.H`.
 - Muscle relief (`relief.js`, `relief()` in the patient shader) changes light and shade only. Never add it to `s.H` or to the mesh, or the probe would ride over it.
+- `knee` shows the patient face down: `prone:1` in `SC` turns the whole-body view, the bed, the gown and the small outline. Its `lean` scales how far the scan columns tilt with the round leg, and must match `lean` in `mk.py`.
+- The DVT lesson uses two scenes. A step's `on` names its scene and `y` the level the guide leads to. `targets` names the vein to find in each scene, and `dvtVeins()` puts a patient's clot in the scene now open.
 - Every scene but the practice block has a frame `f` in `SC` that places it on the body. `toS()` and `toBody()` convert between the two.
 - The source skin has two layers. `prep.py` leaves the inner one out of `body.js`, because it pokes through wherever the app bends the skin.
 - The arms and the body are separate shells. `join()` makes their edges meet and `weld()` shares the shading there. `lift()` turns a point by where it is, not by which shell it is in, so the shoulder stays closed when the arm moves.
@@ -133,7 +135,7 @@ Run a single check with `node serve.js` running in another terminal, from inside
 - `coach.js` needs no browser. It checks the needle messages, the lesson results and advice, the wording rules, and the style tokens.
 - `needle-safety.js`, `vitals.js` and `progress.js` check needle mistakes, heart rates that match the patient story, and what counts as finished.
 - `gown.js` checks that the gown and the whole-body view leave the exam alone, and that Test mode names no landmarks.
-- `anatomy.js` checks that the main structures of the groin, collarbone, forearm and aorta sit in their mapped places, and that the picture and the needle logic agree. It also checks the neck, arm, wrist and female pelvis.
+- `anatomy.js` checks that the main structures of the groin, back of the knee, collarbone, forearm and aorta sit in their mapped places, and that the picture and the needle logic agree. It also checks the neck, arm, wrist and female pelvis.
 - `frame.js` checks the image size and that it stays in view. `keyboard.js` checks focus, names and the phone tabs.
 - `probe-drag.js`, `needle-drag.js`, `probe-touch.js` and `needle-touch.js` use the mouse and touch handles.
 - `layout.js` and `animation.js` print measurements. Page width must equal the window width.

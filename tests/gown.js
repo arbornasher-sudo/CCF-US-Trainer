@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const BASE=process.env.BASE||'http://localhost:8123',part=process.argv[2]||'all';
 require('fs').mkdirSync('out',{recursive:true});
-const SETS={needle:['ij','subclavian','femoralv','radial'],arm:['axillary','piv','dvt'],torso:['heart','lung','bladder','aorta','fast:ruq','fast:luq']};
+const SETS={needle:['ij','subclavian','femoralv','radial'],arm:['axillary','piv','dvt','dvt:knee'],torso:['heart','lung','bladder','aorta','fast:ruq','fast:luq']};
 (async()=>{
   const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   const errors=[];
@@ -18,7 +18,7 @@ const SETS={needle:['ij','subclavian','femoralv','radial'],arm:['axillary','piv'
   try{
     const list=part==='all'?Object.values(SETS).flat():SETS[part]||[],p=list.length&&await open(list[0]);
     for(const id of list){
-      const [les,win]=id.split(':'); if(id!==list[0]){ await p.evaluate(m=>__t.load(m),les); await p.waitForFunction(()=>document.querySelector('#wait').hidden&&__t.sim.frames>4); } if(await p.getAttribute('#gown','aria-pressed')==='false') await p.click('#gown'); if(win){ await p.evaluate(k=>document.querySelector(`[data-win=${k}]`).click(),win); await ready(p,win); }
+      const [les,win]=id.split(':'); if(id!==list[0]){ await p.evaluate(m=>__t.load(m),les); await p.waitForFunction(()=>document.querySelector('#wait').hidden&&__t.sim.frames>4); } if(await p.getAttribute('#gown','aria-pressed')==='false') await p.click('#gown'); if(win){ await p.evaluate(k=>document.querySelector(`[data-win=${k}],[data-dvt=${k}]`).click(),win); await ready(p,win); }
       if(!await p.evaluate(()=>__t.sim.m.frozen)) await p.click('#freeze'); await settle(p); const a=await exam(p); assert.match(a,/"lit":true/,id+': the frozen scan is not blank'); assert.equal(await p.getAttribute('#gown','aria-pressed'),'true',id+': the gown is on to begin with');
       const on=await shown(p); await p.click('#gown'); await settle(p); assert.equal(await p.getAttribute('#gown','aria-pressed'),'false'); assert.equal(await exam(p),a,id+': gown off'); const off=await shown(p);
       if(!SETS.torso.includes(id)) assert.ok(off>on+.08,`${id}: skin fills ${on.toFixed(2)} of the view with the gown on and ${off.toFixed(2)} with it off`);

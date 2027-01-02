@@ -38,4 +38,9 @@ for sd,s,nm in(('R',1,'Right'),('L',-1,'Left')):
     f=[part(man_[f'{nm} {q} rib']) for q in('fourth','fifth')];z=[np.median(v[(abs(v[:,0]*s-9)<1)&(v[:,1]>0)][:,2]) for v in f];add('nipple'+sd,'Nipple line',[9*s,8,sum(z)/2],'derived',front=True)
 # the navel is the dip in the front profile of the skin itself
 c=S[(abs(S[:,0])<.5)&(SN[:,1]>.2)];zs=np.arange(98,109,.25);y=np.array([c[abs(c[:,2]-z)<.4][:,1].max() for z in zs]);dip=y-np.interp(zs,zs[[0,-1]],y[[0,-1]]);z=zs[np.argmin(dip)];add('navel','Navel',[0,y.max(),z],'skin',front=True)
+# back of the leg and trunk, for the view behind the knee
+fi=part('FJ3366');add('fibR','Fibular head',pick(fi,lambda v:v[:,2]+.6*v[:,0]),'bone')
+fe=part('FJ3365');q=fe[fe[:,2]<52];add('medR','Inner side of the knee',pick(q,lambda v:-v[:,0]),'bone')
+ca=part('FJ3360');add('heelR','Heel',pick(ca,lambda v:-v[:,1]),'bone')
+sb=part('FJ3384');add('scapR','Shoulder blade',pick(sb,lambda v:-v[:,2]),'bone')
 open('../app/marks.js','w').write('/* Surface landmarks on the mapped adult male: skin points over mapped bones, in centimetres (x to the patient\'s right, y front, z head).\n   Made by anatomy-build/marks.py from BodyParts3D, (c) The Database Center for Life Science, CC BY 4.0. n is the way the skin faces. from: bone, derived (worked out between mapped bones) or skin. */\nconst MARKS='+json.dumps(out)+';\n')

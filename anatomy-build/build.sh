@@ -16,8 +16,8 @@ fi
 [ -f parts/idx.json ] || node ex2.mjs
 if want skin || [ ! -f b.npz ]; then python3 prep.py; python3 marks.py; python3 relief.py; fi   # body.js, marks.js, relief.js, and b.npz used by every later step
 if want needle; then
-  for k in ij subclav femoral radial axillary piv; do python3 mk.py $k > out/mk_$k.txt & done; wait
-  for k in ij subclav femoral radial axillary piv; do cp vol_$k.npz base_$k.npz; done
+  for k in ij subclav femoral radial axillary piv knee; do python3 mk.py $k > out/mk_$k.txt & done; wait
+  for k in ij subclav femoral radial axillary piv knee; do cp vol_$k.npz base_$k.npz; done
   python3 grow.py; python3 pack.py                                        # anat.js
 fi
 if want heart; then python3 h2.py; python3 hb.py; fi                      # anat2.js

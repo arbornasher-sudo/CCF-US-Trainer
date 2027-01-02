@@ -1,6 +1,6 @@
 # Anatomy audit: Bedside ultrasound trainer
 
-**Status:** fixes 1 to 7, 9 and 10 are done. Fix 8 is open. The tables below describe the app as it was before any fix.
+**Status:** all ten fixes are done. The tables below describe the app as it was before any fix.
 **Not clinically reviewed.** No clinician has checked this audit or the anatomy. It compares the app with one mapped body and with published measurements. It does not validate either.
 
 ## What to fix, in suggested order
@@ -16,11 +16,11 @@ Ranked by how much each fault could mislead a learner, then by effort. Sizes: S 
 | **5** ✓ | **Pelvis.** Draw the Cutaway bladder at the chosen volume. Show the uterus in the Cutaway. Remove the prostate from the female pelvis. Correct one in-app note | The Cutaway and the image disagree, and the female pelvis contains a prostate | M |
 | **6** ✓ | **Neck.** Bring the vein out of sternocleidomastoid, and put the nerve roots between the scalene muscles | The relations used to find the vein and avoid the plexus are wrong | M |
 | **7** ✓ | **Muscles in the Cutaway.** Sternocleidomastoid, scalenes, pectoralis major and minor, sartorius, adductor longus, iliopsoas | The Cutaway shows bones and vessels with no muscle between them. Do this after 1, 4 and 6, or it will show their faults | M |
-| **8** | **Vein behind the knee, for the DVT lesson** | Two-point compression includes the popliteal vein [35]. The lesson teaches two points in the groin. This is new content, not a correction | L |
+| **8** ✓ | **Vein behind the knee, for the DVT lesson** | Two-point compression includes the popliteal vein [35]. The lesson teaches two points in the groin. This is new content, not a correction | L |
 | **9** ✓ | **Arm and wrist.** Move one nerve out of biceps, and move the wrist cephalic vein toward the thumb side | Small position faults away from the target vessel | S |
 | **10** ✓ | **Surface and finish.** Muscle relief on the skin, lungs in the Cutaway, ragged jaw edge | Helps orientation. Nothing here is wrong in the ultrasound image | M |
 
-**Only fix 8 is left.** It is a new lesson step, not a correction, so decide first whether you want it.
+**Nothing in this list is left.** The uncertain points below still need a clinician.
 
 ## Fixes 1 to 4, as built
 
@@ -54,7 +54,7 @@ Still different from the published figures: the nerve roots are deeper than the 
 | Below the clavicle | Pectoralis minor, pectoralis major |
 | Groin | Iliopsoas, adductor longus, sartorius |
 
-Their shape comes from the same mapped tissue as the ultrasound image. They are see-through, so the vessels behind stay in view. A name is left out when it would cover a vessel or another name, and on a phone with the gown on. The arm, forearm and wrist muscles are still not drawn in the Cutaway.
+Their shape comes from the same mapped tissue as the ultrasound image. They are see-through, so the vessels behind stay in view. A name is left out when it would cover a vessel or another name, and on a phone with the gown on. The arm, forearm and wrist muscles are still not drawn in the Cutaway. Fix 8 added three muscles behind the knee.
 
 ## Fix 9, as built
 
@@ -88,11 +88,28 @@ The muscle edges change only light and shade. The probe and the needle still res
 
 The lungs in the Cutaway are drawn as after breathing out. They do not change with fluid, collapse or a pneumothorax.
 
-`tests/anatomy.js` checks these points for fixes 1 to 7, 9 and 10. What is still a guess is listed in the app under Help and sources.
+`tests/anatomy.js` checks these points for all ten fixes. What is still a guess is listed in the app under Help and sources.
 
 ![Eight views that show the main faults](images/anatomy-audit.jpg)
 
 *Anatomy colours are on. Artery red, vein blue, nerve yellow. In H, the uterus is purple and the prostate orange.*
+
+## Fix 8, as built
+
+![The view behind the knee](images/anatomy-fix-8.jpg)
+
+The DVT lesson now covers both areas of two-point compression: the groin, and behind the knee. It has nine steps, a new patient with a clot in the popliteal vein, and a button for each place. The patient lies face down for the knee view.
+
+| Part | Now | Checked against |
+|---|---|---|
+| Order from the skin | Tibial nerve, popliteal vein, popliteal artery, bone. The vein overlaps the artery at every level | [45, 49] |
+| Popliteal artery | 3.4 cm deep and 6.8 mm wide with its wall | [42, 43] |
+| Popliteal vein | 7.2 by 6.6 mm open. One study found 6.4 to 6.8 mm front to back below the middle of the thigh. It divides 3.5 cm below the joint, published 3 to 7 cm | [44, 46] |
+| Small saphenous vein | 4 mm wide. It joins 2.7 cm above the skin crease, published 2 to 4 cm | [47, 48] |
+| Tibial nerve | 22.6 mm², published 20.8 ± 4.8, and 23.2 in men. Placed by hand between the two veins | [49, 50] |
+| Muscles | Hamstrings on both sides above the knee, and the two heads of the calf muscle below it. None touches a vessel | Label check |
+
+What was changed to fit: the mapped vessels lie 4.4 cm deep or more, so they were brought up to the published depth. The back of the shin bone and the muscles on it were lowered by up to 1 cm, and the calf muscles and plantaris were trimmed beside the vessels. The branches below the division have no measured width or angle. All of this is in the in-app `REVIEW` list.
 
 ## How this was checked
 
@@ -267,12 +284,13 @@ These go into the in-app `REVIEW` list with the fix they belong to.
 3. Whether the vessel named "Perforating arteries" in the groin is the deep femoral artery.
 4. Whether the arm tissue should be cut again at the level where the probe is shown.
 5. Size of a normal groin lymph node. No source was found.
+6. Whether the view behind the knee should show the patient face down, or on the back with the knee bent.
 
 ## What the source can and cannot supply
 
 - **Can:** everything for fixes 2 and 3 named above, and every muscle in fix 7.
 - **Cannot:** nerves of the neck and limbs, thyroid, lymph nodes, lungs and pleura, inguinal ligament, uterus. These stay hand-modelled, with a cited size or an entry in `REVIEW`.
-- **Licence:** BodyParts3D, © The Database Center for Life Science, CC BY 4.0. No other anatomy source is needed for fixes 1 to 7.
+- **Licence:** BodyParts3D, © The Database Center for Life Science, CC BY 4.0. No other anatomy source was needed.
 
 ## When a fix is done
 
@@ -318,10 +336,19 @@ These go into the in-app `REVIEW` list with the fix they belong to.
 32. Origin and angle of the SMA: [PMC9163471](https://pmc.ncbi.nlm.nih.gov/articles/PMC9163471)
 33. Skin to aorta distance: [PMC13644464](https://pmc.ncbi.nlm.nih.gov/articles/PMC13644464)
 34. Uterus size: [PMC10584964](https://pmc.ncbi.nlm.nih.gov/articles/PMC10584964)
-35. Compression points for DVT: Needleman and others, *Circulation*, 2018;137:1505, and the ACEP Sonoguide.
+35. Compression points for DVT: Needleman and others, *Circulation*, 2018;137:1505. [doi 10.1161/CIRCULATIONAHA.117.030687](https://doi.org/10.1161/CIRCULATIONAHA.117.030687). Also the ACEP Sonoguide. Leg position: Canty and others, 2020. [doi 10.1002/ajum.12188](https://doi.org/10.1002/ajum.12188)
 36. Heart chamber sizes: ASE and EACVI guideline, 2015.
 37. Chest wall thickness: [PMC4976926](https://pmc.ncbi.nlm.nih.gov/articles/PMC4976926)
 38. Musculocutaneous nerve size and shape: Jones and others, *Anaesth Intensive Care*, 2020. [doi 10.1177/0310057X20929035](https://doi.org/10.1177/0310057X20929035)
 39. Its place between biceps and coracobrachialis: [PMC8606604](https://pmc.ncbi.nlm.nih.gov/articles/PMC8606604)
 40. Cephalic vein and radial artery at the wrist in 52 patients: *J Clin Diagn Res*, 2023;17(4):PC35
 41. Nerves round the axillary artery on ultrasound: Gili and others, *Clin Anat*, 2019. [doi 10.1002/ca.23225](https://doi.org/10.1002/ca.23225)
+42. Depth of the popliteal artery, lying face down: Olowoyeye and others, *J Diagn Med Sonogr*, 2017. [doi 10.1177/8756479317716394](https://doi.org/10.1177/8756479317716394)
+43. Width of the popliteal artery: Wolf and others, *J Vasc Surg*, 2006. [S0741-5214(05)01997-X](https://www.jvascsurg.org/article/S0741-5214%2805%2901997-X/fulltext)
+44. Leg vein widths: Hertzberg and others, *AJR*, 1997. [doi 10.2214/ajr.168.5.9129422](https://doi.org/10.2214/ajr.168.5.9129422)
+45. Popliteal artery in front of the vein: Trigaux and others, *AJR*, 1991. [doi 10.2214/ajr.157.6.1950877](https://doi.org/10.2214/ajr.157.6.1950877)
+46. Division of the popliteal vein: Kalinin and others, *J Diagn Med Sonogr*, 2022. [doi 10.1177/87564793221106198](https://doi.org/10.1177/87564793221106198)
+47. Small saphenous vein width: [PMC4579690](https://pmc.ncbi.nlm.nih.gov/articles/PMC4579690)
+48. Small saphenous vein, where it joins: Cavezzi and others, UIP consensus, 2006. [doi 10.1024/0301-1526.36.1.62](https://doi.org/10.1024/0301-1526.36.1.62)
+49. Tibial nerve between the two veins: Ricci, *Eur J Vasc Endovasc Surg*, 2005. [doi 10.1016/j.ejvs.2005.06.004](https://doi.org/10.1016/j.ejvs.2005.06.004)
+50. Tibial nerve size: *Front Neurol*, 2021. [doi 10.3389/fneur.2021.722403](https://doi.org/10.3389/fneur.2021.722403)

@@ -28,6 +28,15 @@ try{
     await does(2,'femoral vein pressed below the split',async()=>{ await p.click('[data-dvt="-2.2"]'); await p.waitForTimeout(1200); assert.equal(await step(),2,'not before it is pressed'); await press(.8); });
     await press(0);
     await does(3,'clot does not flatten',async()=>{ await patient('cfv'); await groin(); await p.waitForTimeout(400); assert.equal(await step(),3,'not before it is pressed'); await press(.8); });
+    // the second area: behind the knee. The groin steps give no guide there, and the knee steps give none in the groin
+    await press(0); assert.equal(await p.evaluate(()=>__t.goal()),null,'no guide at the wrong site');
+    const wide=()=>p.evaluate(()=>{ const S=__t.sim,o=S.eng.ids(),n={}; for(let i=1;i<o.length;i+=4){ const v=S.vs[Math.round(o[i])-60]; if(v) n[v.name]=(n[v.name]||0)+1; } return[n['Popliteal vein']||0,n['Popliteal artery']||0]; });
+    await does(4,'popliteal vein centred',async()=>{ await patient('normal'); await p.click('[data-dvt=knee]'); await p.waitForFunction(()=>__t.sim.key==='knee'); await settled(); assert.equal(await step(),4,'not before the vein is centred'); await groin(); });
+    await p.waitForTimeout(300); const open=await wide(); await does(5,'popliteal vein pressed flat',()=>press(.8)); await p.waitForTimeout(300); const shut=await wide(); console.log(which,'vein and artery, open then pressed',open,shut); assert.ok(open[0]>800&&shut[0]<open[0]*.3,'the popliteal vein closes to a thin line, as in the groin'); assert.ok(shut[1]>open[1]*.7,'the popliteal artery stays open');
+    await press(0); await does(6,'pressed just above the division',async()=>{ await groin(); assert.ok(await p.evaluate(()=>__t.sim.pose.y<-3.6),'the guide leads down the calf'); await p.waitForTimeout(400); assert.equal(await step(),6,'not before it is pressed'); await press(.8); });
+    await press(0); await does(7,'popliteal clot does not flatten',async()=>{ await patient('pv'); await groin(); await p.waitForTimeout(400); const a=await wide(); assert.equal(await step(),7,'not before it is pressed'); await press(.8); await p.waitForTimeout(300); const b=await wide(); assert.ok(b[0]>a[0]*.6,'the clotted vein stays open'); });
+    // the clot belongs to one site only
+    const clots=()=>p.evaluate(()=>__t.sim.sc.vessels.filter(v=>v.clot).map(v=>v.name)); assert.deepEqual(await clots(),['Popliteal vein']); await p.click('[data-dvt="0"]'); await p.waitForFunction(()=>__t.sim.key==='femoral'); await settled(); assert.deepEqual(await clots(),[],'no clot in the groin'); await patient('cfv'); assert.deepEqual(await clots(),['Common femoral vein']);
   } else if(which==='bladder'){
     const view=k=>p.evaluate(k=>{const v=FVIEWS[k];Object.assign(__t.sim.pose,v.pose);__t.sim.depth=v.depth;__t.sim.eng.fresh=true},k);
     await does(0,'bladder across',()=>view('pelt'));

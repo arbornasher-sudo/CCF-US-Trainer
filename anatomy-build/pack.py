@@ -1,6 +1,6 @@
 import numpy as np,json,gzip,base64
 o={}
-for k in ['ij','subclav','femoral','radial','axillary','piv']:
+for k in ['ij','subclav','femoral','radial','axillary','piv','knee']:
     v=np.load(f'vol_{k}.npz')['vol'];J=json.load(open(f'vol_{k}.json'))
     J['b']=base64.b64encode(gzip.compress(v.tobytes(),9)).decode();o[k]=J
 s='''/* Labelled anatomy around each needle site, one structure number per small cube, gzip packed.
