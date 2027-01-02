@@ -1,6 +1,6 @@
 # Anatomy audit: Bedside ultrasound trainer
 
-**Status:** fixes 1 to 7 are done. Fixes 8 to 10 are open. The tables below describe the app as it was before any fix.
+**Status:** fixes 1 to 7 and 9 are done. Fixes 8 and 10 are open. The tables below describe the app as it was before any fix.
 **Not clinically reviewed.** No clinician has checked this audit or the anatomy. It compares the app with one mapped body and with published measurements. It does not validate either.
 
 ## What to fix, in suggested order
@@ -17,10 +17,10 @@ Ranked by how much each fault could mislead a learner, then by effort. Sizes: S 
 | **6** ✓ | **Neck.** Bring the vein out of sternocleidomastoid, and put the nerve roots between the scalene muscles | The relations used to find the vein and avoid the plexus are wrong | M |
 | **7** ✓ | **Muscles in the Cutaway.** Sternocleidomastoid, scalenes, pectoralis major and minor, sartorius, adductor longus, iliopsoas | The Cutaway shows bones and vessels with no muscle between them. Do this after 1, 4 and 6, or it will show their faults | M |
 | **8** | **Vein behind the knee, for the DVT lesson** | Two-point compression includes the popliteal vein [35]. The lesson teaches two points in the groin. This is new content, not a correction | L |
-| **9** | **Arm and wrist.** Move one nerve out of biceps, and move the wrist cephalic vein toward the thumb side | Small position faults away from the target vessel | S |
+| **9** ✓ | **Arm and wrist.** Move one nerve out of biceps, and move the wrist cephalic vein toward the thumb side | Small position faults away from the target vessel | S |
 | **10** | **Surface and finish.** Muscle relief on the skin, lungs in the Cutaway, ragged jaw edge | Helps orientation. Nothing here is wrong in the ultrasound image | M |
 
-**Suggested next batch: 9.** It corrects two small position faults. Fix 8 is a new lesson step, so decide first whether you want it.
+**Suggested next batch: 10.** It is about finish, not errors. Fix 8 is a new lesson step, so decide first whether you want it.
 
 ## Fixes 1 to 4, as built
 
@@ -56,7 +56,23 @@ Still different from the published figures: the nerve roots are deeper than the 
 
 Their shape comes from the same mapped tissue as the ultrasound image. They are see-through, so the vessels behind stay in view. A name is left out when it would cover a vessel or another name, and on a phone with the gown on. The arm, forearm and wrist muscles are still not drawn in the Cutaway.
 
-`tests/anatomy.js` checks these points for fixes 1 to 7. What is still a guess is listed in the app under Help and sources.
+## Fix 9, as built
+
+![Before and after fix 9](images/anatomy-fix-9.jpg)
+
+| Part | Now | Checked against |
+|---|---|---|
+| Musculocutaneous nerve | It runs in the plane between biceps and coracobrachialis, and between biceps and brachialis lower down. It is 5.3 mm², published median 5 | [27, 38, 39] |
+| Leftover "Axillary vein" label | Gone. Only the modelled vein is left | Label check |
+| Cephalic vein at the wrist | It runs on the thumb side, behind the ridge of the radius, 11 mm from the artery. One study of 52 patients gives 1.4 to 16 mm. It touches no bone or muscle | [19, 40] |
+| Median nerve at the wrist | 6.2 mm deep and 7.8 mm². It no longer meets the radius. The bone and muscle under it were lowered by up to 4.4 mm to make room | [23, 24] |
+| Finger flexors | Where they cover the nerve, it lies between the superficial and the deep one. Nearer the hand the source has none over the nerve, so none are drawn | Label check |
+
+The Cutaway now draws no vessel or nerve wider than its true size. Before, a vein on the steep side of the wrist was stretched into a ribbon.
+
+Still different from the published figures: the musculocutaneous nerve lies deeper than the artery. Studies mostly find it further toward the front of the arm [39, 41]. Coracobrachialis is small at the level the tissue came from, which leaves no room for that.
+
+`tests/anatomy.js` checks these points for fixes 1 to 7 and 9. What is still a guess is listed in the app under Help and sources.
 
 ![Eight views that show the main faults](images/anatomy-audit.jpg)
 
@@ -289,3 +305,7 @@ These go into the in-app `REVIEW` list with the fix they belong to.
 35. Compression points for DVT: Needleman and others, *Circulation*, 2018;137:1505, and the ACEP Sonoguide.
 36. Heart chamber sizes: ASE and EACVI guideline, 2015.
 37. Chest wall thickness: [PMC4976926](https://pmc.ncbi.nlm.nih.gov/articles/PMC4976926)
+38. Musculocutaneous nerve size and shape: Jones and others, *Anaesth Intensive Care*, 2020. [doi 10.1177/0310057X20929035](https://doi.org/10.1177/0310057X20929035)
+39. Its place between biceps and coracobrachialis: [PMC8606604](https://pmc.ncbi.nlm.nih.gov/articles/PMC8606604)
+40. Cephalic vein and radial artery at the wrist in 52 patients: *J Clin Diagn Res*, 2023;17(4):PC35
+41. Nerves round the axillary artery on ultrasound: Gili and others, *Clin Anat*, 2019. [doi 10.1002/ca.23225](https://doi.org/10.1002/ca.23225)

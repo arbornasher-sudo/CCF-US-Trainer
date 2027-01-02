@@ -56,6 +56,18 @@ def chest(vol,J,xx,yy,zz,ves):
     vol[:]=moved;return deep
 CEPH=((-1.6,-2.4,1.52),(.85,.53,.065),(-.03,0,-3.2,3.75)) # cephalic vein: point, direction, bend to the side and down, start and end
 CORDS=[((0,1.07,2.3),(.94,.3,0)),((0,1.23,2.62),(.94,.3,0)),((0,1.05,2.88),(.94,.3,0))]
+MEDIAN=((1.55,0,.62),(0,1,0),.21,.118) # the median nerve at the wrist and the musculocutaneous nerve in the arm, as in NERVES (app/scenes.js)
+MUSCULO=((-.42,0,2.62),(.02,1,.04),(.009,0))
+WCEPH=((-1.37,0,.2),(-.09,1,0)) # the cephalic vein at the wrist, as in SCENES
+def wrist(vol,J,xx,yy,zz):
+    N=[n[0] for n in J['names']];cl=np.array([n[1] for n in J['names']]);g=J['g']
+    # fitting the artery drew the wrist bones and pronator quadratus up into the median nerve: let that floor sink until it clears the nerve
+    X,Y=xx[0],yy[0];F=np.isin(cl[vol],[4])|(vol==N.index('Pronator quadratus'));hit=F.any(0);top=np.where(hit,F.argmax(0)*g,9.)
+    s=nd.gaussian_filter(np.maximum(MEDIAN[0][2]+MEDIAN[3]+.06-top,0)*(abs(X-1.55)<.6),.15/g)*1.6*np.clip((Y+3.4)/.8,0,1);iz=np.clip(np.arange(vol.shape[0])[:,None,None]-np.round(s/g).astype(int)[None],0,None);moved=np.take_along_axis(vol,iz,0)
+    fl=np.isin(vol,[N.index(n) for n in('Flexor digitorum superficialis','Flexor digitorum profundus')]);print('wrist floor sinks by up to',round(float(s.max()),2))
+    vol[:]=np.where(fl,vol,np.where(np.isin(moved,[N.index(n) for n in('Flexor digitorum superficialis','Flexor digitorum profundus')]),0,moved))
+    # where the finger flexors cover the nerve, it runs between the superficial and the deep one
+    a,b=N.index('Flexor digitorum superficialis'),N.index('Flexor digitorum profundus');m=np.isin(vol,[a,b])&(abs(xx-1.55)<1.2);vol[m]=np.where(zz[m]<MEDIAN[0][2],a,b)
 for k,(ves,cap,ax,sh) in V.items():
     if only and k not in only: continue
     vol=np.load(f'base_{k}.npz')['vol'].copy();J=json.load(open(f'vol_{k}.json'));o=J['o'];g=J['g'];nz,ny,nx=vol.shape
@@ -65,6 +77,8 @@ for k,(ves,cap,ax,sh) in V.items():
             if n[0]=='Flexor carpi radialis': vol[vol==i]=0
     zz,yy,xx=np.meshgrid((np.arange(nz)+.5)*g,o[1]+(np.arange(ny)+.5)*g,o[0]+(np.arange(nx)+.5)*g,indexing='ij')
     if k=='femoral': groin(vol,J,xx,yy,zz)
+    if k=='radial': wrist(vol,J,xx,yy,zz)
+    if k=='axillary': vol[cl[vol]==8]=0 # a stray end of the vein that our own vein replaces
     if k=='subclav': front=chest(vol,J,xx,yy,zz,ves)
     if k=='ij': sheath,back=neck(vol,J,xx,yy,zz,ves)
     K=cl[vol]
@@ -86,6 +100,8 @@ for k,(ves,cap,ax,sh) in V.items():
         for c in(THYROID[0][0],-3.9): keep|=((xx-c)/THYROID[1][0])**2+((yy-THYROID[0][1])/THYROID[1][1])**2+((zz-THYROID[0][2])/THYROID[1][2])**2<1.1
         t,s,e=near(*ves[1][:2],(0,0),xx,yy,zz);vol[(s*s+e*e<.43**2)&(cl[vol]==1)]=0 # no muscle on the carotid
         for a,dr,b in ROOTS: t,s,e=near(a,dr,b,xx,yy,zz);c=s*s+e*e<.19**2;keep|=c;vol[c&(cl[vol]==1)]=0
+    for a,dr,b,rx,rz in {'radial':[(*MEDIAN[:2],(0,0),.25,.155),(*WCEPH,(0,0),.19,.15)],'axillary':[(*MUSCULO,.22,.15)]}.get(k,[]):
+        t,s,e=near(a,dr,b,xx,yy,zz);c=(s/rx)**2+(e/rz)**2<1;keep|=c;print(k,'cleared from a nerve or vein',{J['names'][i][0]:int((vol[c]==i).sum()) for i in np.unique(vol[c]) if i});vol[c&np.isin(cl[vol],[1,2,7,8])]=0
     lab=vol[tuple(ix)];far=cap
     if k=='ij': # flat muscles stay flat, sternocleidomastoid keeps its back wall, and nothing in front of the vessels closes round them
         N=[n[0] for n in J['names']];far=np.array([.12 if re.search('sternohyoid|sternothyroid|thyrohyoid|omohyoid|arytenoid|cricothyroid|aryepi|genio|mylohyoid|hyoglossus',n,re.I) else .45 if 'Scalenus' in n or 'longus' in n.lower() else .25 if n=='Sternocleidomastoid' else cap for n in N])[lab]

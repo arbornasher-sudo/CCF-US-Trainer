@@ -167,6 +167,8 @@ function probeFor(s,sim){ const pt=sim.probeType; return s.probes[pt]||(s.probes
 
 /* scene point to patient frame. Depth runs along the surface normal, or straight down for the heart whose own chest is already curved. */
 function place(s,p,key){ if(key==='phantom') return[p[0],p[1],-p[2]]; if(ANAT[key]?.skin){ return[p[0],p[1],at(s,s.H,p[0],p[1])+SCENES[key].skin(p[0],p[1])-p[2]]; } const n=normal(s,p[0],p[1],s.small?.5:1.1); return add([p[0],p[1],at(s,s.H,p[0],p[1])],n,-p[2]); }
+/* a vessel or nerve laid under the skin. Where the skin is steep, as on the side of the wrist, placing it would stretch it into a ribbon, so no part is drawn further from its middle than its true size */
+function hose(s,v,ts,key){ const mid=ts.map(t=>{ const c=vesselPoint(v,t); return[c,place(s,c,key)]; }),len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); return sheet(17,ts.length,(i,j)=>{ const q=vesselSurface(v,ts[j],i*Math.PI/8),p=place(s,q,key),[c,C0]=mid[j],r=len(q,c),R=len(p,C0); return R>r?add(C0,V3.sub(p,C0),r/R):p; }); }
 /* rotation taking the scene's skin normal to the model's */
 function turn(s,x,y,key){ const n=normal(s,x,y,s.small?.5:1.1),z=SCENES[key].skin,h=.05,m=nor([(z(x+h,y)-z(x-h,y))/(2*h),(z(x,y+h)-z(x,y-h))/(2*h),1]),a=cross(m,n),c=V3.dot(m,n); return v=>{ const w=[v[0],v[1],-v[2]],q=cross(a,w),d=V3.dot(a,w)/(1+c); return[w[0]*c+q[0]+a[0]*d,w[1]*c+q[1]+a[1]*d,w[2]*c+q[2]+a[2]*d]; }; }
 const M4=(x,y,z,o)=>new Float32Array([...x,0,...y,0,...z,0,...o,1]),ID=M4([1,0,0],[0,1,0],[0,0,1],[0,0,0]);
@@ -203,7 +205,7 @@ function render(sim,xray,needle){ const key=sim.key,s=build(key),W=cv.width,H=cv
       const y=v.a[1]+v.d[1]*t;
       if(key!=='phantom'||y>-4.45&&y<6.65) ts.push(t);
     }
-    if(ts.length>1) once(sheet(17,ts.length,(i,j)=>place(s,vesselSurface(v,ts[j],i*Math.PI/8),key)),6,v.art?[.72,.07,.07]:[.10,.22,.62]);
+    if(ts.length>1) once(hose(s,v,ts,key),6,v.art?[.72,.07,.07]:[.10,.22,.62]);
   }
   const own=key==='pelvis'?pelvic(s,sim):[]; for(const o of organs(s,key)){ if(o.bladder&&own.length) continue; let M=ID; if(o.beat&&sim.P){ const k=1-o.beat*clamp(sim.P[0],0,1),q=o.mid; M=new Float32Array(ID); M[0]=M[5]=M[10]=k; M[12]=q[0]*(1-k); M[13]=q[1]*(1-k); M[14]=q[2]*(1-k); } draw(o.m,o.mat||6,o.col,1,M); }
   for(const e of extras(s,key)) draw(e.m,e.mat,e.col,1,ID);
@@ -262,12 +264,11 @@ function muscles(s,key){ if(s.mus) return s.mus; const A=typeof ANAT!=='undefine
 /* nerves, tendons and the ligament. NERVES and LIGAMENT come from scenes.js, the same as in the image; THYROID too; the other numbers repeat shaders.js */
 function extras(s,key){ if(s.ext) return s.ext; s.ext=[]; const addT=(pts,r,col,mat=15)=>{ const m=tube(pts.map(p=>place(s,p,key)),r,10); s.ext.push({m:up(m),col,mat}); };
  const addE=(c,r,col,mat=6)=>{ const m=sheet(19,11,(i,j)=>{ const u=i/18*2*Math.PI,w=j/10*Math.PI; return place(s,[c[0]+r[0]*S(w)*C(u),c[1]+r[1]*S(w)*S(u),c[2]+r[2]*C(w)],key); }); s.ext.push({m:up(m),col,mat}); };
- const nv=[.96,.76,.22], td=[.88,.87,.82],addV=(v,lo,hi,col,mat=15)=>{ const a=Math.max(lo,v.t[0]),n=17,m=sheet(17,n,(i,j)=>place(s,vesselSurface(v,a+(Math.min(hi,v.t[1])-a)*j/(n-1),i*Math.PI/8),key)); s.ext.push({m:up(m),col,mat}); };
+ const nv=[.96,.76,.22], td=[.88,.87,.82],addV=(v,lo,hi,col,mat=15)=>{ const a=Math.max(lo,v.t[0]),n=17,m=hose(s,v,Array.from({length:n},(_,j)=>a+(Math.min(hi,v.t[1])-a)*j/(n-1)),key); s.ext.push({m:up(m),col,mat}); };
  for(const v of NERVES[key]||[]) addV(v,-(s.reach||5),s.reach||5,nv);
  if(key==='ij') addE(THYROID.c,THYROID.r,[.76,.35,.32],6);
  else if(key==='femoral'){ addV(LIGAMENT,-8,9,[.90,.90,.84],13); addE([2.15,-2.5,1.5],[.55,.7,.3],[.62,.58,.36],6); }
- else if(key==='radial'){ const ys=[-3,-1,1,3,5]; addT(ys.map(y=>[1.5,y,.55]),.12,nv); addT(ys.map(y=>[.66+.02*y,y,.34]),.14,td,13); }
- else if(key==='axillary'){ const ys=[-4,-2,0,2,4]; for(const[x,z,r]of[[-.42,1.22,.14],[.42,1.86,.13],[-.12,2.12,.16],[-1.55,1.93,.12]]) addT(ys.map(y=>[x,y,z]),r,nv); }
+ else if(key==='radial'){ const ys=[-3,-1,1,3,5]; addT(ys.map(y=>[.66+.02*y,y,.34]),.14,td,13); }
  return s.ext; }
 /* ---------- grips: what the pointer can take hold of ---------- */
 let HD=null;

@@ -49,9 +49,9 @@ Passes run in this order: `hit` (first bone or gas on each scan line), `shade` (
 - A probe pose is `{x, y, rot, tilt, rock}` in degrees and centimetres. `basisOf()` turns it into axes.
 - `ANAT[scene]` holds one structure number per small cube, with `names: [structure, kind, fibre direction]`. Kinds: 0 connective, 1 muscle, 2 tendon, 3 cartilage, 4 bone, and so on; the full list is in the header of `anat.js` and the material code in `shaders.js`. Kinds 10 and 14 to 17 are bowel, bladder wall, kidney cortex, renal pyramid and renal sinus.
 - Vessels at the needle sites are mathematical tubes in `SCENES`, so the shader and the needle logic agree. **If you change vessel geometry in GLSL, change its match in `engine.js` too**, and the other way round. `anatomy.js` checks that they agree.
-- Nerves in the neck, below the collarbone, in the groin and in the forearm, and the inguinal ligament, are tubes too: `NERVES` and `LIGAMENT` in `scenes.js`. The image, the Cutaway and the needle logic all read them from there. The neck lessons do not score touching a nerve. The thyroid lobe is `THYROID`, in the same place.
+- Nerves in the neck, below the collarbone, in the groin, arm, wrist and forearm, and the inguinal ligament, are tubes too: `NERVES` and `LIGAMENT` in `scenes.js`. The image, the Cutaway and the needle logic all read them from there. The neck lessons do not score touching a nerve. The thyroid lobe is `THYROID`, in the same place.
 - `MUSCLES` in `scenes.js` lists the muscles the Cutaway draws. Their shape comes from `ANAT`, the same as in the image. Keep those in front of a vessel faint, and never let a muscle's name cover a vessel.
-- Muscles in `grow.py` keep clear of the vessels, so its `V`, `BEND`, `CEPH`, `CORDS`, `ROOTS` and `THYROID` repeat the shapes in `scenes.js`. Change both, then rebuild.
+- Muscles in `grow.py` keep clear of the vessels, so its `V`, `BEND`, `CEPH`, `WCEPH`, `MEDIAN`, `MUSCULO`, `CORDS`, `ROOTS` and `THYROID` repeat the shapes in `scenes.js`. Change both, then rebuild.
 - An aneurysm is a bulge on the aorta tube: `aortaTubes()` in `scenes.js`, `swell()` in `engine.js` and `vG`, `vH` in the shader.
 - The heart uses distance fields that beat in the shader. Lung findings and free fluid are simulated, because the source anatomy has neither.
 
@@ -129,7 +129,7 @@ Run a single check with `node serve.js` running in another terminal, from inside
 - `coach.js` needs no browser. It checks the needle messages, the lesson results and advice, the wording rules, and the style tokens.
 - `needle-safety.js`, `vitals.js` and `progress.js` check needle mistakes, heart rates that match the patient story, and what counts as finished.
 - `gown.js` checks that the gown and the whole-body view leave the exam alone, and that Test mode names no landmarks.
-- `anatomy.js` checks that the main structures of the groin, collarbone, forearm and aorta sit in their mapped places, and that the picture and the needle logic agree. It also checks the neck and the female pelvis.
+- `anatomy.js` checks that the main structures of the groin, collarbone, forearm and aorta sit in their mapped places, and that the picture and the needle logic agree. It also checks the neck, arm, wrist and female pelvis.
 - `frame.js` checks the image size and that it stays in view. `keyboard.js` checks focus, names and the phone tabs.
 - `probe-drag.js`, `needle-drag.js`, `probe-touch.js` and `needle-touch.js` use the mouse and touch handles.
 - `layout.js` and `animation.js` print measurements. Page width must equal the window width.

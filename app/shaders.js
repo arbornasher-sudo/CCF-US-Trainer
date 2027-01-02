@@ -165,7 +165,7 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
 GLSL.scene.radial = `
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),3.);
   fat(p*2.); anatomy(p,bd); if(hard>0) return;
-  nerve(vec2(p.x-1.5,z-.55),vec2(.2,.1),p*1.5,p.y); tendon(vec2(p.x-.66-.02*p.y,z-.34),vec2(.21,.115),bd,p.y); if(tid==9.) tid=55.; spec+=.6*ln(ell2(vec2(p.x-.66-.02*p.y,z-.34),vec2(.22,.125)),.012)*bz;
+  NERVES tendon(vec2(p.x-.66-.02*p.y,z-.34),vec2(.21,.115),bd,p.y); if(tid==9.) tid=55.; spec+=.6*ln(ell2(vec2(p.x-.66-.02*p.y,z-.34),vec2(.22,.125)),.012)*bz;
   skinLayer(p*2.,z*2.);
   if(vessels(p,bd)) return;
 }`;
@@ -173,8 +173,7 @@ void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=
 GLSL.scene.axillary = `
 void scene(vec3 p,vec3 bd){ amp=0.;att=.5;spec=0.;tid=2.;vel=vec3(0);mat=p;hard=0; float z=p.z,bz=pow(abs(bd.z),3.);
   fat(p); anatomy(p,bd); if(hard>0) return;
-  nerve(vec2(p.x+.42,z-1.22),vec2(.2,.14),p,p.y); nerve(vec2(p.x-.42,z-1.86),vec2(.17,.13),p,p.y);
-  nerve(vec2(p.x+.12,z-2.12),vec2(.27,.14),p,p.y); nerve(vec2(p.x+1.55,z-1.93),vec2(.17,.1),p,p.y);
+  NERVES
   skinLayer(p,z);
   if(vessels(p,bd)) return;
 }`;

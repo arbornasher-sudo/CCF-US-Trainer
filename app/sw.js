@@ -1,5 +1,5 @@
 /* Offline-capable Service Worker (network-first so updates always load fresh, cache fallback when offline). */
-const CACHE = 'ust-v7';
+const CACHE = 'ust-v8';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './icon.svg',
   './shaders.js', './engine.js', './scenes.js', './sim.js', './content.js',

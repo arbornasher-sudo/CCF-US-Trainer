@@ -8,10 +8,12 @@ const NERVES={
  ij:[...[1.5,1.9,2.3].map((z,i)=>tube1(['Upper','Middle','Lower'][i]+' nerve root',[3.65,-2,z],[.09,1,-.12],[.13,.13],{b:[-.04,0]})),tube1('Vagus nerve',[-.2,0,2.12],[0,1,0],[.095,.075])],
  subclav:[['Lateral cord',1.07,2.3],['Posterior cord',1.23,2.62],['Medial cord',1.05,2.88]].map(([n,y,z])=>tube1(n,[0,y,z],[.94,.3,0],[.15,.13],{b:[0,.015]})),
  femoral:[tube1('Femoral nerve',[-1.55,0,2.2],[.05,1,0],[.42,.16])],
+ radial:[tube1('Median nerve',[1.55,0,.62],[0,1,0],[.21,.118])],
+ axillary:[tube1('Median nerve',[-.42,0,1.22],[0,1,0],[.2,.14]),tube1('Ulnar nerve',[.42,0,1.86],[0,1,0],[.17,.13]),tube1('Radial nerve',[-.12,0,2.12],[0,1,0],[.27,.14]),tube1('Musculocutaneous nerve',[-.42,0,2.62],[.02,1,.04],[.17,.1],{b:[.009,0]})],
  piv:[tube1('Median nerve',[-.1,0,2.22],[-.05,1,.145],[.17,.11])]};
-/* the right thyroid lobe: its middle and half-sizes */
 /* muscles the Cutaway draws, deepest first: name for the learner, mapped parts, how solid (0 to 1; low where the muscle covers the vessels). Their shape comes from ANAT, the same as in the image */
 const MUSCLES={ij:[['Scalenes',/^Scalenus/,.7],['Sternocleidomastoid',/^Sternocleidomastoid/,.3]],subclav:[['Pectoralis minor',/^Pectoralis minor/,.4],['Pectoralis major',/pectoralis major/,.25]],femoral:[['Iliopsoas',/^(Iliacus|Psoas major)/,.8],['Adductor longus',/^Adductor longus/,.6],['Sartorius',/^Sartorius/,.5]]};
+/* the right thyroid lobe: its middle and half-sizes */
 const THYROID={c:[-1.75,-.6,1.95],r:[.72,2.5,.65]};
 /* from the hip point (ASIS) to the pubic tubercle, both read off the mapped bone */
 const LIGAMENT=tube1('Inguinal ligament',[0,.655,1.5],[1,-.885,.025],[.35,.09],{t:[-12.9,3.07]});
@@ -39,7 +41,7 @@ const SCENES={
    ves('Superficial femoral artery',1,[-.42,-1.9,2.2],[.08,-1,.1],.33,{t:[-.2,6],v:70}),ves('Deep femoral artery',1,[-.55,-1.9,2.3],[-.32,-1,.36],.26,{t:[-.2,6],v:50}),ves('Femoral vein',0,[.62,-2.1,2.55],[.2,1,-.24],[.42,.36],{t:[-6,.3],comp:1}),ves('Great saphenous vein',0,[.95,-1.2,1.95],[-.26,1,.32],[.24,.18],{t:[-6,.1],comp:1.05})],
   solid:p=>solidAt('femoral',p)},
  radial:{probe:'linear',half:1.25,depth:2,maxD:4,range:[-1.8,1.8,-2.5,5],pose:{x:.75,y:.3,rot:10,tilt:0,rock:0},skin:flat,edges:['Radial','Ulnar'],
-  vessels:[ves('Radial artery',1,[0,0,.31],[-.02,-1,-.03],.125,{v:45,target:1}),ves('Vena comitans',0,[-.21,0,.33],[.0,1,.03],[.055,.045],{comp:1.2,v:5}),ves('Vena comitans',0,[.2,0,.36],[.02,1,.03],[.06,.045],{comp:1.2,v:5}),ves('Cephalic vein',0,[-.8,0,.17],[.06,1,.0],[.12,.07],{comp:1.2,v:6})],
+  vessels:[ves('Radial artery',1,[0,0,.31],[-.02,-1,-.03],.125,{v:45,target:1}),ves('Vena comitans',0,[-.21,0,.33],[.0,1,.03],[.055,.045],{comp:1.2,v:5}),ves('Vena comitans',0,[.2,0,.36],[.02,1,.03],[.06,.045],{comp:1.2,v:5}),ves('Cephalic vein',0,[-1.37,0,.2],[-.09,1,0],[.135,.095],{t:[-2.3,30],comp:1.2,v:6})],
   solid:p=>solidAt('radial',p)},
  axillary:{probe:'linear',half:1.9,depth:4,maxD:7,range:[-3.2,3,-3,4],pose:{x:1.1,y:-.4,rot:-10,tilt:0,rock:0},skin:flat,edges:['Anterior','Posterior'],
   vessels:[ves('Axillary artery',1,[0,0,1.6],[-.03,-1,.0],.31,{v:70,target:1}),ves('Axillary vein',0,[.74,0,1.3],[-.03,1,.02],[.46,.36],{comp:1}),ves('Basilic vein',0,[1.55,0,.95],[-.1,1,.05],[.2,.15],{comp:1.05})],
