@@ -1,0 +1,2 @@
+h='/* The aorta lesson: the belly from the lower ribs to the sacrum, in body coordinates, with the surface of the skin. The aorta, vena cava, superior mesenteric artery and common iliac vessels are not in here: they are tubes in SCENES.aorta.\n   Made from BodyParts3D, (c) The Database Center for Life Science, CC BY 4.0. Changes: muscles widened, rectus abdominis added by hand. */\n'
+open('../app/anat5.js','w').write(h+f"ANAT.aorta={open('aorta.json').read()};\n")

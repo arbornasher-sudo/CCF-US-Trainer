@@ -34,7 +34,7 @@ try{
     await p.evaluate(()=>{ const S=__t.sim; const t=S.targetV(),c=vesselPoint(t,(S.pose.y-t.a[1])/t.d[1]); __t.moveNeedle(0); S.pose.x=c[0]; S.basis=basisOf(S.pose,S.sc.skin); __t.placeNeedle(); let i=0; while(i++<500&&!(S.needle.faults||[]).length) __t.moveNeedle(S.needle.len+.05); }); await frames(p); assert.equal(await p.isVisible('#fault'),true); assert.deepEqual(await hot(p),[]); await p.close(); };
 
   const nerve=async()=>{ const p=await open('piv');
-    const r=await p.evaluate(()=>{ const T=__t,S=T.sim,[x,z]=T.mod.nerves[0],go=n=>{let i=0;while(i++<300&&S.stats.nerve<n)T.moveNeedle(S.needle.len+.03)}; S.pose.x=x; S.pose.rot=0; S.basis=basisOf(S.pose,S.sc.skin); T.nset.ang=60; T.placeNeedle();
+    const r=await p.evaluate(()=>{ const T=__t,S=T.sim,N=T.mod.nerves[0],x=vesselPoint(N,(S.pose.y-N.a[1])/N.d[1])[0],go=n=>{let i=0;while(i++<300&&S.stats.nerve<n)T.moveNeedle(S.needle.len+.03)}; S.pose.x=x; S.pose.rot=0; S.basis=basisOf(S.pose,S.sc.skin); T.nset.ang=60; T.placeNeedle();
       go(1); const a=S.needle.len,f=S.needle.faults.some(f=>f.kind==='nerve'); T.moveNeedle(a-.4); const g=S.needle.faults.some(f=>f.kind==='nerve'); go(2); return [f,g,S.stats.nerve]; });
     assert.deepEqual(r,[true,false,2],'the same nerve is reported again after pulling back'); await p.close(); };
 
